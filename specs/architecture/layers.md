@@ -465,6 +465,33 @@
 - **retry.py** — `RetryConfig` dataclass, `RetryableErrorPolicy` (retryable error classification), `RetryHelper` (async retry loop with linear backoff)
 - Exceptions: `ResolverError`, `InvalidPurlError`, `UpstreamError`
 
+## Logging and Observability
+
+### Logging Layer (`logging_config.py`)
+- `configure_logging(level)` installs a single marked `StreamHandler` on the root logger, removes any previously installed marked handler, sets the root level, and installs `RedactingFilter`, `ContextFilter`, and `NoiseFilter` with `RedactingFormatter`. It also routes `uvicorn`, `uvicorn.error`, and `uvicorn.access` through the root handler (`propagate = True`, no local handlers) and pins `httpx`, `httpcore`, and `asyncio` to `WARNING`.
+- `RedactingFilter` rewrites `record.msg` and string `record.args`, and populates `record.exc_text` from redacted `exc_info` when no `exc_text` exists. `RedactingFormatter.format()` re-applies `redact_text()` to the fully formatted line as a safety net.
+- `redact_text(text)` masks secret key/value pairs (including JSON forms), `Authorization` values, `Bearer` tokens, and URL userinfo; `redact_url(url)` strips credentials from a URL or DSN while preserving scheme, host, port, path, query, and fragment.
+- `job_context(job_id)` / `current_job_id()` expose a `ContextVar`; `ContextFilter` derives `job_part` (`[job=<id>]`) from `record.job_id` or the context, and `logger_short` by stripping the `purl_resolver.` prefix.
+- `NoiseFilter` drops `uvicorn.access` records for `GET /health`, `GET /favicon.ico`, and `GET` paths under `/assets/` or `/logo_`.
+
+### Format and Call Sites
+- The line format invariant is `%(asctime)s  %(levelname)-8s  %(logger_short)s%(job_part)s  %(message)s`; `formatTime` renders UTC with milliseconds and a `Z` suffix.
+- `main.py` calls `configure_logging(logging.INFO)` at module import as the bootstrap, then `configure_logging(app_settings.log_level_as_int())` in the FastAPI lifespan with the stored `log_level`.
+- `PATCH /api/v1/settings` calls `_reconfigure_logging()` in `routes/settings.py`, which reloads `AppSettings` and calls `configure_logging()` with the new level; no restart is required.
+
+### Redaction Policy
+- Every stdout record passes through the record-level `RedactingFilter`; the formatter redaction is the second line of defense for text assembled after filtering.
+- The corrupt-`settings.json` warning in `settings_store.py` logs only the file path and never includes exception text.
+- `record.exc_info` remains on the record even after `exc_text` is redacted. In-process consumers (such as the planned web Logs UI) render exceptions via `record.exc_text` or the configured formatter, never from the raw exception object.
+
+### Level Policy
+- Per-item resolver successes, cache hits, and expected probe failures are logged at `DEBUG`.
+- Resolver errors and retries, private-IP or redirect refusals in `url_validator.py`, connectivity failures, child-subreaper failures, and unexpected exceptions are logged at `WARNING`.
+
+### `db` and `searxng`
+- These containers use native configuration only: PostgreSQL sets `log_timezone=UTC`, `log_line_prefix=%m [%p] %q%u@%d `, and `log_min_messages=warning` in `docker-compose.yml`; SearXNG disables the limiter, sets `contact_url`, and deactivates the `ahmia` and `torch` engines in `searxng/settings.yml`, with bot detection tuned in `searxng/limiter.toml`.
+- Their stdout format stays owned by each upstream image and is not unified with the sbom-helper line format. Cross-container format unification (a log pipeline) and the web Logs UI are future work.
+
 ## Anti-Patterns
 
 - Importing purl2repo exception classes in the Web UI layer (Vue SPA communicates via HTTP only)

@@ -44,6 +44,8 @@
 | Add or change URL validation cache | `architecture/layers.md` |
 | Add or change SBOM component ignore patterns | `architecture/layers.md`, `contracts/api-contract.md` |
 | Configure resolver retry, rate limit, or log level | `domains/purl-resolution.md`, `contracts/api-contract.md`, `architecture/layers.md` |
+| Change logging format, levels, or secret redaction | `architecture/layers.md` |
+| Add a web UI logs viewer (future) | `architecture/layers.md` |
 | Add multilingual support (i18n) | `domains/web-ui.md`, `contracts/api-contract.md`, `architecture/layers.md` |
 
 ## Dependency Graph
@@ -79,7 +81,7 @@ specs/
 ├── INDEX.md                         — This file
 ├── WORKFLOW.md                      — Agent workflows
 ├── architecture/
-│   └── layers.md                    — Layer hierarchy, import rules, DbAdminService, JobManager, UrlValidationCache, SourceArchiveService, SourceArchiveStorage, sbom/optional_fields.py
+│   └── layers.md                    — Layer hierarchy, import rules, DbAdminService, JobManager, UrlValidationCache, SourceArchiveService, SourceArchiveStorage, sbom/optional_fields.py, logging and observability
 ├── domains/
 │   ├── purl-resolution.md           — Core resolution capability (sync + async batch + source archive mode)
 │   ├── sbom-fixing.md               — SBOM normalization fixes, optional-field removal, stats, issue report

@@ -66,6 +66,25 @@ docker compose logs --follow
 # Exit: CTRL-C
 ```
 
+The `app` service writes one line per event to stdout in a fixed format:
+
+```
+2026-11-29T13:10:42.123Z  INFO      service  Resolving 3 PURLs
+2026-11-29T13:10:43.451Z  WARNING   job_manager [job=7d1f0c2e] Job 7d1f0c2e failed after 3.2s
+```
+
+- Timestamps are UTC with millisecond precision and a `Z` suffix.
+- Logger names are shortened by dropping the `purl_resolver.` prefix; background jobs append an optional `[job=<id>]` marker.
+- Levels are padded to eight characters and fields are separated by two spaces.
+
+Secrets are masked before a line is written: values of `api_key`, `access_token`, `token`, `secret`, `password`, `passwd`, `pwd`, `private_key`, `client_secret`, `access_key`, and `auth_key`; `Authorization` headers and `Bearer` tokens; and userinfo or DSN passwords in URLs (`postgresql://user:pass@host`). Exception text and tracebacks are redacted the same way.
+
+Routine traffic is kept out of the access log: `GET /health` (Docker healthcheck) and static assets (`/assets/*`, `/logo_*`, `/favicon.ico`) are not logged, and `httpx`/`httpcore` per-request INFO records are suppressed. Per-item resolver successes are logged at DEBUG; the default INFO level shows the events that matter — startup resolver chain and feature flags, job created/started/completed/failed, the batch resolve summary (counts, resolver attribution, duration), and settings changes (changed key names only, never values).
+
+`log_level` is changed in the Settings UI and takes effect immediately without a restart.
+
+The `db` and `searxng` services keep their own line formats. PostgreSQL is configured for UTC timestamps, an informative `log_line_prefix`, and `log_min_messages=warning`; SearXNG disables the rate limiter and deactivates noisy engines (`ahmia`, `torch`). Full cross-container format unification is a future log pipeline and is not implemented.
+
 ### Updating
 
 ```bash
