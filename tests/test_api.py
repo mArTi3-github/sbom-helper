@@ -443,7 +443,11 @@ class TestSourceArchiveSettings:
         assert data["source_archive_concurrency"] == 8
 
     def test_patch_source_archive_settings_bounds(self, client: TestClient) -> None:
-        assert client.patch("/api/v1/settings", json={"source_archive_timeout": 0}).status_code == 422
-        assert client.patch("/api/v1/settings", json={"source_archive_timeout": 301}).status_code == 422
-        assert client.patch("/api/v1/settings", json={"source_archive_concurrency": 0}).status_code == 422
-        assert client.patch("/api/v1/settings", json={"source_archive_concurrency": 51}).status_code == 422
+        response = client.patch("/api/v1/settings", json={"source_archive_timeout": 0})
+        assert response.status_code == 422
+        response = client.patch("/api/v1/settings", json={"source_archive_timeout": 301})
+        assert response.status_code == 422
+        response = client.patch("/api/v1/settings", json={"source_archive_concurrency": 0})
+        assert response.status_code == 422
+        response = client.patch("/api/v1/settings", json={"source_archive_concurrency": 51})
+        assert response.status_code == 422
