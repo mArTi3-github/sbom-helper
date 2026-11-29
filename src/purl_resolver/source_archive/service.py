@@ -6,8 +6,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Literal, cast
-from urllib.parse import urlsplit, urlunsplit
 
+from ..logging_config import redact_url
 from ..purl_utils import PurlValidationError, normalize_with_version, validate
 from ..settings_store import SettingsStore
 from ..storage.source_archive import SourceArchiveRow, SourceArchiveStorage
@@ -112,7 +112,7 @@ class SourceArchiveService:
             tags = await self._tag_fetcher(repository_url, timeout)
         except Exception:
             logger.warning(
-                "Failed to fetch tags for %s", _redact_url(repository_url), exc_info=True
+                "Failed to fetch tags for %s", redact_url(repository_url), exc_info=True
             )
             return await self._store_outcome(
                 key, components.version, "repository_only", "git_error", repository_url
@@ -181,7 +181,7 @@ class SourceArchiveService:
                     logger.warning(
                         "Source archive lookup failed for %s (%s)",
                         _cache_key(purl),
-                        _redact_url(repository_url),
+                        redact_url(repository_url),
                         exc_info=True,
                     )
                     return _internal_error_result(purl, repository_url)
@@ -283,25 +283,6 @@ def _internal_error_result(purl: str, repository_url: str | None) -> SourceArchi
         repository_url=repository_url,
         resolved_at=_now(),
     )
-
-
-def _redact_url(url: str | None) -> str | None:
-    if not url:
-        return url
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        return "<invalid-url>"
-    if parts.username is None and parts.password is None:
-        return url
-    host = parts.hostname or ""
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    if port is not None:
-        host = f"{host}:{port}"
-    return urlunsplit((parts.scheme, host, parts.path, parts.query, parts.fragment))
 
 
 def _cache_key(purl: str) -> str:

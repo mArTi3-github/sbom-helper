@@ -72,8 +72,8 @@ class SettingsStore:
             data = json.loads(raw)
             self._cached = AppSettings(**data)
             return self._cached
-        except (json.JSONDecodeError, ValidationError) as exc:
-            logger.warning("Corrupt settings file at %s, using defaults: %s", self._path, exc)
+        except (json.JSONDecodeError, ValidationError):
+            logger.warning("Corrupt settings file at %s, using defaults", self._path)
             self._cached = AppSettings()
             return self._cached
 

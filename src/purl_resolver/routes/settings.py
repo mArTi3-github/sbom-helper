@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from typing import Literal
 
 import httpx
@@ -9,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from ..config import searxng_settings, settings
+from ..logging_config import configure_logging
 from ..resolver.factory import build_resolvers
 from ..settings_store import SettingsStore
 from ..validation_service import UrlValidationService
@@ -76,7 +76,7 @@ def _rebuild_resolvers(request: Request) -> None:
 def _reconfigure_logging(request: Request) -> None:
     store: SettingsStore = request.app.state.settings_store
     app_settings = store.load()
-    logging.basicConfig(level=app_settings.log_level_as_int(), force=True)
+    configure_logging(app_settings.log_level_as_int())
 
 
 @router.get("/api/v1/settings")

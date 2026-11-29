@@ -15,6 +15,7 @@ from .config import searxng_settings, settings, storage_settings
 from .db_admin_service import DbAdminService
 from .ignore_patterns_store import IgnorePatternsStore
 from .job_manager import JobManager
+from .logging_config import configure_logging, redact_url
 from .resolver.factory import build_resolvers
 from .router import router
 from .sbom_fix_options_store import SbomFixOptionsStore
@@ -45,24 +46,23 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     enable_child_subreaper()
+    app.state.settings_store = SettingsStore()
+    app.state.ignore_patterns_store = IgnorePatternsStore()
+    app.state.sbom_fix_options_store = SbomFixOptionsStore()
+    app_settings = app.state.settings_store.load()
+    configure_logging(app_settings.log_level_as_int())
     pool = None
     try:
         pool = await create_pool()
         app.state.storage = PostgresCache(pool)
         app.state.source_archive_storage = PostgresSourceArchiveStorage(pool)
-        logger.info("Connected to PostgreSQL at %s", storage_settings.url)
+        logger.info("Connected to PostgreSQL at %s", redact_url(storage_settings.url))
     except (asyncpg.InvalidCatalogNameError, OSError, Exception):
         logger.warning(
             "PostgreSQL unavailable, falling back to in-memory cache", exc_info=True
         )
         app.state.storage = InMemoryCache()
         app.state.source_archive_storage = InMemorySourceArchiveStorage()
-    app.state.settings_store = SettingsStore()
-    app.state.ignore_patterns_store = IgnorePatternsStore()
-    app.state.sbom_fix_options_store = SbomFixOptionsStore()
-
-    app_settings = app.state.settings_store.load()
-    logging.basicConfig(level=app_settings.log_level_as_int(), force=True)
 
     VALIDATION_CACHE_DIR = "/app/data/url_cache"
     validation_cache = UrlValidationCache(VALIDATION_CACHE_DIR)
@@ -102,7 +102,18 @@ async def lifespan(app: FastAPI):
     else:
         logger.warning("No SPA directory found — frontend will not be served")
 
-    logger.info("Configured %d resolver(s)", len(app.state.resolvers))
+    logger.info(
+        "Configured resolvers: %s",
+        ", ".join(r.name for r in app.state.resolvers),
+    )
+    logger.info(
+        "Feature flags: ecosystems=%s librariesio=%s depsdev=%s apk=%s llm=%s",
+        app_settings.ecosystems_enabled,
+        app_settings.librariesio_enabled,
+        app_settings.depsdev_enabled,
+        app_settings.apk_resolver_enabled,
+        app_settings.llm_resolver_enabled,
+    )
 
     async def _expire_url_cache():
         while True:
@@ -135,6 +146,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="sbom-helper", lifespan=lifespan)
 app.include_router(router)
+
+configure_logging(logging.INFO)
 
 
 def main() -> None:

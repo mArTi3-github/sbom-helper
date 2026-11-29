@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,15 @@ class TestSettingsStoreLoad:
         tmp_settings_file.write_text(json.dumps({"llm_resolver_max_tool_rounds": None}))
         result = store.load()
         assert result.llm_resolver_max_tool_rounds == 3
+
+
+def test_corrupt_settings_warning_does_not_leak_values(
+    store: SettingsStore, tmp_settings_file: Path, caplog
+) -> None:
+    tmp_settings_file.write_text('{"llm_resolver_api_key": "SECRET123"')
+    with caplog.at_level(logging.WARNING, logger="purl_resolver.settings_store"):
+        store.load()
+    assert "SECRET123" not in caplog.text
 
 
 class TestSettingsStoreSave:
