@@ -111,7 +111,7 @@ class SbomEnrichmentPipeline:
                     UrlValidationResult.INVALID,
                     UrlValidationResult.NETWORK_ERROR,
                 ):
-                    logger.info(
+                    logger.debug(
                         "Removed VCS ref %s for %s (reason=%s)",
                         ref["url"],
                         comp.purl,
@@ -124,7 +124,7 @@ class SbomEnrichmentPipeline:
 
             if len(valid_vcs) >= 2 and behavior == "keep-first":
                 for extra in valid_vcs[1:]:
-                    logger.info(
+                    logger.debug(
                         "Removed extra valid VCS ref %s for %s (keep-first)",
                         extra["url"],
                         comp.purl,

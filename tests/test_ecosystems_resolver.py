@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 from unittest.mock import AsyncMock, MagicMock
 
@@ -302,3 +303,22 @@ class TestRateLimiting:
     async def test_constructor_accepts_max_requests_per_second(self) -> None:
         r = EcosystemsResolver(max_requests_per_second=5.0)
         assert r._min_interval == 0.2
+
+
+class TestResolveLogLevel:
+    @pytest.mark.asyncio
+    async def test_success_is_debug(self, caplog: pytest.LogCaptureFixture) -> None:
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = [
+            {"repository_url": "https://github.com/psf/requests"}
+        ]
+        mock_response.raise_for_status = MagicMock()
+        mock_client = AsyncMock(spec=httpx.AsyncClient)
+        mock_client.get.return_value = mock_response
+        r = EcosystemsResolver()
+        r._client = mock_client
+        with caplog.at_level(logging.DEBUG, logger="purl_resolver.resolver.ecosystems"):
+            await r.resolve("pkg:pypi/requests@2.31.0")
+        successes = [rec for rec in caplog.records if "resolved" in rec.getMessage()]
+        assert successes and successes[-1].levelno == logging.DEBUG

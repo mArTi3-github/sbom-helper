@@ -74,7 +74,7 @@ class LibrariesIoResolver(Resolver):
                 lambda: self._client.get(url, params={"api_key": self._api_key})
             )
             response.raise_for_status()
-            logger.info("libraries.io resolved %s/%s successfully", platform, name)
+            logger.debug("libraries.io resolved %s/%s successfully", platform, name)
         except httpx.TimeoutException:
             logger.warning("libraries.io request timed out for %s/%s", platform, name)
             return Resolution(purl=purl, warnings=[f"libraries.io timeout for {platform}/{name}"])

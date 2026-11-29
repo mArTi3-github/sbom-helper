@@ -166,7 +166,7 @@ class DepsdevResolver(Resolver):
             warning = f"Invalid repository URL from deps.dev for {purl}: {repo_url}"
             return Resolution(purl=purl, warnings=[warning])
 
-        logger.info("deps.dev resolved %s to %s", purl, normalized_url)
+        logger.debug("deps.dev resolved %s to %s", purl, normalized_url)
         return Resolution(purl=purl, repository_url=normalized_url)
 
     async def _get_json(self, purl: str, url: str) -> tuple[dict | None, str | None]:

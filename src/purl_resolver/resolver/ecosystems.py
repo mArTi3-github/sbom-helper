@@ -90,7 +90,7 @@ class EcosystemsResolver(Resolver):
         try:
             response = await self._retry.execute(lambda: self._client.get(_API_URL, params=params))
             response.raise_for_status()
-            logger.info("ecosyste.ms resolved %s successfully", purl)
+            logger.debug("ecosyste.ms resolved %s successfully", purl)
         except httpx.TimeoutException:
             logger.warning("ecosyste.ms request timed out for %s", purl)
             return Resolution(purl=purl, warnings=[f"ecosyste.ms timeout for {purl}"])

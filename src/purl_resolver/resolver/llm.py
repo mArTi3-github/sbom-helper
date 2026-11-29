@@ -211,7 +211,7 @@ class LlmResolver(Resolver):
         ]
 
         for attempt in range(1, self._attempts_count + 1):
-            logger.info("llm resolving %s (attempt %d/%d)", purl, attempt, self._attempts_count)
+            logger.debug("llm resolving %s (attempt %d/%d)", purl, attempt, self._attempts_count)
             content, error = await self._run_with_tools(messages)
             if content is None:
                 self._record_failure(
@@ -231,7 +231,7 @@ class LlmResolver(Resolver):
                 self._record_failure(warnings, messages, attempt, purl, head_error)
                 continue
 
-            logger.info("llm resolved %s to %s", purl, repo_url)
+            logger.debug("llm resolved %s to %s", purl, repo_url)
             return Resolution(purl=purl, repository_url=repo_url)
 
         return Resolution(purl=purl, warnings=warnings)

@@ -282,7 +282,7 @@ class TestLogging:
 
         resolver, create, _ = make_llm_resolver(attempts_count=2, status_codes=[404, 200])
         set_response(create, [success_json(_PURL), success_json(_PURL)])
-        with caplog.at_level(logging.INFO, logger="purl_resolver.resolver.llm"):
+        with caplog.at_level(logging.DEBUG, logger="purl_resolver.resolver.llm"):
             await resolver.resolve(_PURL)
         assert any("attempt 1/2" in m for m in caplog.messages)
         assert any("attempt 2/2" in m for m in caplog.messages)

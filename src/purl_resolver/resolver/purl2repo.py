@@ -53,7 +53,7 @@ class Purl2RepoResolver(Resolver):
             )
         except UnsupportedEcosystemError as e:
             pkg_type = purl.split(":")[1].split("/")[0] if ":" in purl else "?"
-            logger.info("purl2repo does not support type %s, skipping", pkg_type)
+            logger.debug("purl2repo does not support type %s, skipping", pkg_type)
             return Resolution(
                 purl=purl,
                 warnings=[f"Unsupported package type for purl2repo: {e}"],

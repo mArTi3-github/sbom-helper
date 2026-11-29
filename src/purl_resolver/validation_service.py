@@ -24,10 +24,10 @@ class UrlValidationService:
             max_age = app_settings.revalidation_cooldown_hours * 3600
             cached = self._cache.get(url, max_age)
             if cached is not None:
-                logger.info("Validation cache hit for %s", url)
+                logger.debug("Validation cache hit for %s", url)
                 return UrlValidationOutput(UrlValidationResult.VALID, final_url=None)
 
-        logger.info("Validation cache miss for %s, performing full validation", url)
+        logger.debug("Validation cache miss for %s, performing full validation", url)
         voutput = await validate_url(url, timeout)
 
         if voutput.result == UrlValidationResult.VALID and app_settings.validate_db_urls:

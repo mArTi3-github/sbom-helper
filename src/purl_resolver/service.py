@@ -107,7 +107,7 @@ class PurlResolutionService:
         try:
             cached = await self._storage.lookup(purl_key)
             if cached is not None:
-                logger.info("Resolution cache hit for %s", purl_key)
+                logger.debug("Resolution cache hit for %s", purl_key)
                 validated = await self._validate_stored_url(cached, purl_key)
                 if validated is not None:
                     validated.found_by = "local_db"
@@ -163,7 +163,7 @@ class PurlResolutionService:
 
             try:
                 await self._storage.store(response)
-                logger.info("Stored result for %s", purl_key)
+                logger.debug("Stored result for %s", purl_key)
             except Exception:
                 logger.warning("Failed to store result for %s", purl_key, exc_info=True)
 

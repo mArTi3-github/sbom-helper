@@ -271,7 +271,7 @@ async def _git_probe(url: str, timeout: int) -> bool | None:
             env=env,
         )
     except (OSError, asyncio.TimeoutError) as e:
-        logger.warning("git ls-remote failed to start for %s: %s", url, e)
+        logger.debug("git ls-remote failed to start for %s: %s", url, e)
         return None
     _track_process(proc.pid)
     try:
@@ -279,22 +279,22 @@ async def _git_probe(url: str, timeout: int) -> bool | None:
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         except asyncio.TimeoutError:
             await _terminate_process(proc)
-            logger.warning("git ls-remote timed out for %s", url)
+            logger.debug("git ls-remote timed out for %s", url)
             return None
         if proc.returncode in (0, 2):
-            logger.info("git probe confirmed %s as git repository", url)
+            logger.debug("git probe confirmed %s as git repository", url)
             return True
         stderr_text = stderr.decode(errors="replace") if stderr else ""
         if "not found" in stderr_text.lower() or "does not exist" in stderr_text.lower():
             return False
-        logger.warning("git ls-remote uncertain for %s: %s", url, stderr_text)
+        logger.debug("git ls-remote uncertain for %s: %s", url, stderr_text)
         return None
     except asyncio.CancelledError:
         await _terminate_process(proc)
         raise
     except OSError as e:
         await _terminate_process(proc)
-        logger.warning("git ls-remote failed for %s: %s", url, e)
+        logger.debug("git ls-remote failed for %s: %s", url, e)
         return None
     finally:
         _untrack_process(proc.pid)
@@ -310,7 +310,7 @@ async def _svn_probe(url: str, timeout: int) -> bool | None:
             start_new_session=True,
         )
     except (OSError, asyncio.TimeoutError) as e:
-        logger.warning("svn ls failed to start for %s: %s", url, e)
+        logger.debug("svn ls failed to start for %s: %s", url, e)
         return None
     _track_process(proc.pid)
     try:
@@ -318,10 +318,10 @@ async def _svn_probe(url: str, timeout: int) -> bool | None:
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         except asyncio.TimeoutError:
             await _terminate_process(proc)
-            logger.warning("svn ls timed out for %s", url)
+            logger.debug("svn ls timed out for %s", url)
             return None
         if proc.returncode == 0:
-            logger.info("svn probe confirmed %s as svn repository", url)
+            logger.debug("svn probe confirmed %s as svn repository", url)
             return True
         return False
     except asyncio.CancelledError:
@@ -329,7 +329,7 @@ async def _svn_probe(url: str, timeout: int) -> bool | None:
         raise
     except OSError as e:
         await _terminate_process(proc)
-        logger.warning("svn ls failed for %s: %s", url, e)
+        logger.debug("svn ls failed for %s: %s", url, e)
         return None
     finally:
         _untrack_process(proc.pid)
@@ -345,7 +345,7 @@ async def _hg_probe(url: str, timeout: int) -> bool | None:
             start_new_session=True,
         )
     except (OSError, asyncio.TimeoutError) as e:
-        logger.warning("hg identify failed to start for %s: %s", url, e)
+        logger.debug("hg identify failed to start for %s: %s", url, e)
         return None
     _track_process(proc.pid)
     try:
@@ -353,10 +353,10 @@ async def _hg_probe(url: str, timeout: int) -> bool | None:
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         except asyncio.TimeoutError:
             await _terminate_process(proc)
-            logger.warning("hg identify timed out for %s", url)
+            logger.debug("hg identify timed out for %s", url)
             return None
         if proc.returncode == 0:
-            logger.info("hg probe confirmed %s as hg repository", url)
+            logger.debug("hg probe confirmed %s as hg repository", url)
             return True
         return False
     except asyncio.CancelledError:
@@ -364,7 +364,7 @@ async def _hg_probe(url: str, timeout: int) -> bool | None:
         raise
     except OSError as e:
         await _terminate_process(proc)
-        logger.warning("hg identify failed for %s: %s", url, e)
+        logger.debug("hg identify failed for %s: %s", url, e)
         return None
     finally:
         _untrack_process(proc.pid)
@@ -399,13 +399,13 @@ async def _fossil_probe_xfer(url: str, timeout: int) -> bool | None:
                     return None
                 ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
                 if ctype in {"application/x-fossil", "application/x-fossil-debug"}:
-                    logger.info("xfer probe confirmed %s as fossil repository", url)
+                    logger.debug("xfer probe confirmed %s as fossil repository", url)
                     return True
                 if resp.status_code in (401, 403):
                     return None
                 return False
     except httpx.RequestError as e:
-        logger.warning("Fossil xfer probe failed for %s: %s", url, e)
+        logger.debug("Fossil xfer probe failed for %s: %s", url, e)
         return None
 
 
@@ -428,11 +428,11 @@ async def _fossil_probe_footer(url: str, timeout: int) -> bool | None:
             resp.text,
             re.I,
         ):
-            logger.info("footer probe confirmed %s as fossil repository", url)
+            logger.debug("footer probe confirmed %s as fossil repository", url)
             return True
         return False
     except httpx.RequestError as e:
-        logger.warning("Fossil footer check failed for %s: %s", url, e)
+        logger.debug("Fossil footer check failed for %s: %s", url, e)
         return None
 
 
