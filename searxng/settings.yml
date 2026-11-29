@@ -1,4 +1,6 @@
 use_default_settings: true
+general:
+  contact_url: "http://localhost/"
 server:
   limiter: false
   image_proxy: true
@@ -7,3 +9,10 @@ search:
   formats:
     - html
     - json
+engines:
+  - name: ahmia
+    disabled: true
+    inactive: true
+  - name: torch
+    disabled: true
+    inactive: true
