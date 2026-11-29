@@ -3,7 +3,13 @@ from __future__ import annotations
 import logging
 import re
 import traceback
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from typing import Iterator
 from urllib.parse import urlsplit, urlunsplit
+
+_job_id: ContextVar[str | None] = ContextVar("sbom_helper_job_id", default=None)
 
 _SECRET_NAME = (
     r"(?:api[_-]?key|access[_-]?token|token|secret|password|passwd|pwd"
@@ -95,3 +101,43 @@ def redact_url(url: str | None) -> str | None:
     if port is not None:
         host = f"{host}:{port}"
     return urlunsplit((parts.scheme, host, parts.path, parts.query, parts.fragment))
+
+
+@contextmanager
+def job_context(job_id: str) -> Iterator[None]:
+    token = _job_id.set(job_id)
+    try:
+        yield
+    finally:
+        _job_id.reset(token)
+
+
+def current_job_id() -> str | None:
+    return _job_id.get()
+
+
+class ContextFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        job_id = getattr(record, "job_id", None) or _job_id.get()
+        record.job_part = f" [job={job_id}]" if job_id else ""
+        name = record.name
+        if name.startswith("purl_resolver."):
+            name = name[len("purl_resolver."):]
+        record.logger_short = name
+        return True
+
+
+class RedactingFormatter(logging.Formatter):
+    def __init__(self) -> None:
+        super().__init__(
+            "%(asctime)s  %(levelname)-8s  %(logger_short)s%(job_part)s  %(message)s"
+        )
+
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        ts = datetime.fromtimestamp(record.created, tz=timezone.utc)
+        return ts.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    def format(self, record: logging.LogRecord) -> str:
+        record.job_part = getattr(record, "job_part", "")
+        record.logger_short = getattr(record, "logger_short", record.name)
+        return redact_text(super().format(record))

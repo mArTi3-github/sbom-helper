@@ -1,9 +1,21 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import re
 import sys
 
-from purl_resolver.logging_config import RedactingFilter, redact_text, redact_url
+import pytest
+
+from purl_resolver.logging_config import (
+    ContextFilter,
+    RedactingFilter,
+    RedactingFormatter,
+    current_job_id,
+    job_context,
+    redact_text,
+    redact_url,
+)
 
 
 def test_redacts_api_key_in_query() -> None:
@@ -124,3 +136,41 @@ def test_redacting_filter_rewrites_preexisting_exc_text() -> None:
     record.exc_text = "traceback ... api_key=SECRET123"
     RedactingFilter().filter(record)
     assert "SECRET123" not in record.exc_text
+
+
+def test_formatter_utc_timestamp_and_job() -> None:
+    formatter = RedactingFormatter()
+    record = logging.LogRecord(
+        "purl_resolver.service", logging.INFO, __file__, 1, "hello", (), None,
+    )
+    with job_context("j1"):
+        ContextFilter().filter(record)
+    out = formatter.format(record)
+    assert re.match(
+        r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\s+INFO\s+"
+        r"service \[job=j1\]\s+hello$",
+        out,
+    )
+
+
+def test_formatter_strips_purl_resolver_prefix() -> None:
+    formatter = RedactingFormatter()
+    record = logging.LogRecord(
+        "purl_resolver.resolver.ecosystems", logging.INFO, __file__, 1, "hi", (), None,
+    )
+    ContextFilter().filter(record)
+    assert "resolver.ecosystems" in formatter.format(record)
+
+
+@pytest.mark.asyncio
+async def test_job_context_isolated_between_tasks() -> None:
+    async def with_ctx() -> str | None:
+        with job_context("job-a"):
+            await asyncio.sleep(0)
+            return current_job_id()
+
+    async def without_ctx() -> str | None:
+        await asyncio.sleep(0)
+        return current_job_id()
+
+    assert await asyncio.gather(with_ctx(), without_ctx()) == ["job-a", None]
