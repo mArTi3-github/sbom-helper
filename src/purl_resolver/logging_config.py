@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import re
+import traceback
 from urllib.parse import urlsplit, urlunsplit
 
 _SECRET_NAME = (
@@ -48,6 +50,30 @@ def redact_text(text: str) -> str:
     text = _BEARER_RE.sub("Bearer ***", text)
     text = _USERINFO_RE.sub(r"\1", text)
     return text
+
+
+class RedactingFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = redact_text(str(record.msg))
+        record.args = _redact_args(record.args)
+        if record.exc_info and not record.exc_text:
+            text = "".join(traceback.format_exception(*record.exc_info))
+            record.exc_text = redact_text(text)
+        return True
+
+
+def _redact_args(args: object) -> object:
+    if isinstance(args, tuple):
+        return tuple(_redact_arg(a) for a in args)
+    if isinstance(args, list):
+        return [_redact_arg(a) for a in args]
+    if isinstance(args, dict):
+        return {k: _redact_arg(v) for k, v in args.items()}
+    return args
+
+
+def _redact_arg(value: object) -> object:
+    return redact_text(value) if isinstance(value, str) else value
 
 
 def redact_url(url: str | None) -> str | None:

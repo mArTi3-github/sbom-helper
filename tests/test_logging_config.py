@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from purl_resolver.logging_config import redact_text, redact_url
+import logging
+import sys
+
+from purl_resolver.logging_config import RedactingFilter, redact_text, redact_url
 
 
 def test_redacts_api_key_in_query() -> None:
@@ -93,3 +96,24 @@ def test_redact_url_strips_userinfo() -> None:
 def test_redact_url_without_userinfo_unchanged() -> None:
     url = "https://github.com/psf/requests"
     assert redact_url(url) == url
+
+
+def test_redacting_filter_masks_args() -> None:
+    record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "url=%s",
+        ("https://libraries.io/api/GitHub/pip?api_key=SECRET123",), None,
+    )
+    RedactingFilter().filter(record)
+    assert "SECRET123" not in record.getMessage()
+
+
+def test_redacting_filter_masks_exception_text() -> None:
+    try:
+        raise RuntimeError("bad https://libraries.io/api/GitHub/pip?api_key=SECRET123")
+    except RuntimeError:
+        record = logging.LogRecord(
+            "x", logging.ERROR, __file__, 1, "failed", (), sys.exc_info(),
+        )
+    RedactingFilter().filter(record)
+    assert record.exc_text is not None
+    assert "SECRET123" not in record.exc_text
