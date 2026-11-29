@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
 import traceback
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -141,3 +142,49 @@ class RedactingFormatter(logging.Formatter):
         record.job_part = getattr(record, "job_part", "")
         record.logger_short = getattr(record, "logger_short", record.name)
         return redact_text(super().format(record))
+
+
+_STATIC_PREFIXES = ("/assets/", "/logo_")
+_STATIC_PATHS = frozenset({"/favicon.ico"})
+_HANDLER_MARKER = "_sbom_helper_handler"
+
+
+class NoiseFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name != "uvicorn.access" or not record.args:
+            return True
+        try:
+            method = record.args[1]
+            path = str(record.args[2]).split("?", 1)[0]
+        except (IndexError, TypeError):
+            return True
+        if method != "GET":
+            return True
+        if path == "/health" or path in _STATIC_PATHS or path.startswith(_STATIC_PREFIXES):
+            return False
+        return True
+
+
+def configure_logging(level: int | str) -> None:
+    root = logging.getLogger()
+    root.setLevel(level)
+    for handler in list(root.handlers):
+        if getattr(handler, _HANDLER_MARKER, False):
+            root.removeHandler(handler)
+
+    handler = logging.StreamHandler(sys.stdout)
+    setattr(handler, _HANDLER_MARKER, True)
+    handler.addFilter(RedactingFilter())
+    handler.addFilter(ContextFilter())
+    handler.addFilter(NoiseFilter())
+    handler.setFormatter(RedactingFormatter())
+    root.addHandler(handler)
+
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        lg = logging.getLogger(name)
+        lg.handlers = []
+        lg.propagate = True
+        lg.setLevel(level)
+
+    for name in ("httpx", "httpcore", "asyncio"):
+        logging.getLogger(name).setLevel(logging.WARNING)

@@ -9,8 +9,10 @@ import pytest
 
 from purl_resolver.logging_config import (
     ContextFilter,
+    NoiseFilter,
     RedactingFilter,
     RedactingFormatter,
+    configure_logging,
     current_job_id,
     job_context,
     redact_text,
@@ -212,3 +214,80 @@ async def test_job_context_isolated_between_tasks() -> None:
         return current_job_id()
 
     assert await asyncio.gather(with_ctx(), without_ctx()) == ["job-a", None]
+
+
+def _access_record(method: str, path: str) -> logging.LogRecord:
+    return logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", method, path, "1.1", 200), None,
+    )
+
+
+def test_noise_filter_drops_health_and_static() -> None:
+    f = NoiseFilter()
+    assert f.filter(_access_record("GET", "/health")) is False
+    assert f.filter(_access_record("GET", "/assets/index.js")) is False
+    assert f.filter(_access_record("GET", "/logo_64x64.png")) is False
+    assert f.filter(_access_record("GET", "/favicon.ico")) is False
+
+
+def test_noise_filter_keeps_api_and_post() -> None:
+    f = NoiseFilter()
+    assert f.filter(_access_record("GET", "/api/v1/jobs/abc")) is True
+    assert f.filter(_access_record("GET", "/api/v1/resolve/batch")) is True
+    assert f.filter(_access_record("POST", "/health")) is True
+    assert f.filter(_access_record("GET", "/healthcheck")) is True
+
+
+@pytest.fixture
+def restore_logging():
+    root = logging.getLogger()
+    handlers = list(root.handlers)
+    level = root.level
+    names = ("uvicorn", "uvicorn.error", "uvicorn.access", "httpx", "httpcore", "asyncio")
+    saved = {
+        n: (
+            logging.getLogger(n).level,
+            logging.getLogger(n).propagate,
+            list(logging.getLogger(n).handlers),
+        )
+        for n in names
+    }
+    yield
+    root.handlers = handlers
+    root.setLevel(level)
+    for n, (lvl, propagate, hs) in saved.items():
+        lg = logging.getLogger(n)
+        lg.setLevel(lvl)
+        lg.propagate = propagate
+        lg.handlers = hs
+
+
+def test_configure_logging_sets_levels(restore_logging) -> None:
+    configure_logging("INFO")
+    assert logging.getLogger().level == logging.INFO
+    assert logging.getLogger("httpx").level == logging.WARNING
+    access = logging.getLogger("uvicorn.access")
+    assert access.propagate is True
+    assert access.handlers == []
+
+
+def test_configure_logging_is_idempotent(restore_logging) -> None:
+    configure_logging("INFO")
+    configure_logging("INFO")
+    marked = [
+        h for h in logging.getLogger().handlers
+        if getattr(h, "_sbom_helper_handler", False)
+    ]
+    assert len(marked) == 1
+
+
+def test_configure_logging_preserves_foreign_root_handler(restore_logging) -> None:
+    foreign = logging.NullHandler()
+    logging.getLogger().addHandler(foreign)
+    try:
+        configure_logging("INFO")
+        assert foreign in logging.getLogger().handlers
+    finally:
+        logging.getLogger().removeHandler(foreign)
