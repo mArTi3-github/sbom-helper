@@ -159,7 +159,45 @@ def test_formatter_strips_purl_resolver_prefix() -> None:
         "purl_resolver.resolver.ecosystems", logging.INFO, __file__, 1, "hi", (), None,
     )
     ContextFilter().filter(record)
-    assert "resolver.ecosystems" in formatter.format(record)
+    out = formatter.format(record)
+    assert "purl_resolver." not in out
+    assert re.search(r"\bINFO\s+resolver\.ecosystems\s+hi$", out)
+
+
+def test_formatter_redacts_final_string_without_filter() -> None:
+    formatter = RedactingFormatter()
+    record = logging.LogRecord(
+        "purl_resolver.service", logging.INFO, __file__, 1,
+        "leak api_key=SECRET123", (), None,
+    )
+    assert "SECRET123" not in formatter.format(record)
+
+
+def test_formatter_handles_record_without_context_filter() -> None:
+    formatter = RedactingFormatter()
+    record = logging.LogRecord(
+        "purl_resolver.service", logging.INFO, __file__, 1, "hi", (), None,
+    )
+    out = formatter.format(record)
+    assert "purl_resolver.service" in out
+
+
+def test_job_context_resets_after_exception() -> None:
+    try:
+        with job_context("j1"):
+            raise RuntimeError("boom")
+    except RuntimeError:
+        pass
+    assert current_job_id() is None
+
+
+def test_formatter_uses_epoch_utc() -> None:
+    formatter = RedactingFormatter()
+    record = logging.LogRecord(
+        "purl_resolver.service", logging.INFO, __file__, 1, "hi", (), None,
+    )
+    record.created = 0
+    assert formatter.format(record).startswith("1970-01-01T00:00:00.000Z")
 
 
 @pytest.mark.asyncio
