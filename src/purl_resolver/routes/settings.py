@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Literal
 
 import httpx
@@ -14,6 +15,7 @@ from ..settings_store import SettingsStore
 from ..validation_service import UrlValidationService
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 async def validate_librariesio_key(api_key: str) -> bool:
@@ -149,6 +151,7 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
     if update_data:
         updated = current.model_copy(update=update_data)
         store.save(updated)
+        logger.info("Settings updated: %s", ", ".join(sorted(update_data)))
     else:
         updated = current
 
