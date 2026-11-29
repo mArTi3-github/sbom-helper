@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -218,6 +219,14 @@ class TestResolveBatch:
         data = response.json()
         assert data["error"] == "batch_too_large"
         assert "detail" in data
+
+    def test_batch_logs_summary(self, client: TestClient, caplog) -> None:
+        with caplog.at_level(logging.INFO, logger="purl_resolver.routes.resolve"):
+            client.post(
+                "/api/v1/resolve/batch",
+                json={"purls": ["pkg:pypi/requests@2.31.0"]},
+            )
+        assert "Batch resolve: requested=1 resolved=1" in caplog.text
 
 
 class TestLibrariesIoSettings:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -33,6 +34,7 @@ def _commit_sha_from_url(url: str | None) -> str | None:
 
 @router.post("/api/v1/resolve/batch")
 async def resolve_batch_endpoint(body: BatchResolveRequest, request: Request) -> JSONResponse:
+    started = time.monotonic()
     try:
         settings: SettingsStore = request.app.state.settings_store
         app_settings = settings.load()
@@ -117,6 +119,26 @@ async def resolve_batch_endpoint(body: BatchResolveRequest, request: Request) ->
             item.source_archive_cached = archive_result.cached
             item.source_archive_resolved_at = archive_result.resolved_at
             item.warnings = [*item.warnings, *archive_result.warnings]
+
+    resolved = sum(1 for i in items if i.repository_url and i.error is None)
+    errors = sum(1 for i in items if i.error is not None)
+    unresolved = len(items) - resolved - errors
+    by_resolver: dict[str, int] = {}
+    for result in results:
+        if result.response is not None and result.response.repository_url:
+            name = result.response.resolver or "unknown"
+            by_resolver[name] = by_resolver.get(name, 0) + 1
+    logger.info(
+        "Batch resolve: requested=%d resolved=%d unresolved=%d errors=%d "
+        "archive=%s by_resolver=%s duration=%.2fs",
+        len(body.purls),
+        resolved,
+        unresolved,
+        errors,
+        body.find_source_archive,
+        by_resolver,
+        time.monotonic() - started,
+    )
 
     return JSONResponse(
         status_code=200,
