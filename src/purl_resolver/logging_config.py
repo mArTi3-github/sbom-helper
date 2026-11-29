@@ -56,7 +56,9 @@ class RedactingFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = redact_text(str(record.msg))
         record.args = _redact_args(record.args)
-        if record.exc_info and not record.exc_text:
+        if record.exc_text:
+            record.exc_text = redact_text(record.exc_text)
+        elif record.exc_info:
             text = "".join(traceback.format_exception(*record.exc_info))
             record.exc_text = redact_text(text)
         return True

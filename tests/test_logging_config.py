@@ -117,3 +117,10 @@ def test_redacting_filter_masks_exception_text() -> None:
     RedactingFilter().filter(record)
     assert record.exc_text is not None
     assert "SECRET123" not in record.exc_text
+
+
+def test_redacting_filter_rewrites_preexisting_exc_text() -> None:
+    record = logging.LogRecord("x", logging.ERROR, __file__, 1, "failed", (), None)
+    record.exc_text = "traceback ... api_key=SECRET123"
+    RedactingFilter().filter(record)
+    assert "SECRET123" not in record.exc_text
