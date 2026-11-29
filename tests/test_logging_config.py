@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from purl_resolver.logging_config import redact_text, redact_url
+
+
+def test_redacts_api_key_in_query() -> None:
+    url = (
+        "https://packages.ecosyste.ms/api/v1/packages/lookup"
+        "?purl=pkg%3Abitnami%2Fpython&api_key=SECRET123"
+    )
+    out = redact_text(url)
+    assert "SECRET123" not in out
+    assert "purl=pkg%3Abitnami%2Fpython" in out
+    assert "api_key=***" in out
+
+
+def test_redacts_http_status_error_text() -> None:
+    text = (
+        "Client error '401 Unauthorized' for url "
+        "'https://libraries.io/api/GitHub/pip?api_key=SECRET123'"
+    )
+    out = redact_text(text)
+    assert "SECRET123" not in out
+    assert "401 Unauthorized" in out
+
+
+def test_redacts_authorization_bearer() -> None:
+    out = redact_text("Authorization: Bearer abc.def.ghi")
+    assert "abc.def.ghi" not in out
+
+
+def test_redacts_json_secret_fields() -> None:
+    out = redact_text('{"api_key": "SECRET123", "name": "x"}')
+    assert "SECRET123" not in out
+    assert '"name": "x"' in out
+
+
+def test_keeps_purl_and_commit_sha() -> None:
+    sha = "a" * 40
+    text = f"pkg:deb/debian/coreutils https://github.com/x/y/commit/{sha}"
+    assert redact_text(text) == text
+
+
+def test_redact_url_strips_userinfo() -> None:
+    assert redact_url("postgresql://sbom:pw@db:5432/sbom") == "postgresql://db:5432/sbom"
+
+
+def test_redact_url_without_userinfo_unchanged() -> None:
+    url = "https://github.com/psf/requests"
+    assert redact_url(url) == url
