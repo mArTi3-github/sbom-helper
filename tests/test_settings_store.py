@@ -79,6 +79,15 @@ def test_corrupt_settings_warning_does_not_leak_values(
     assert "SECRET123" not in caplog.text
 
 
+def test_validation_error_warning_does_not_leak_values(
+    store: SettingsStore, tmp_settings_file: Path, caplog
+) -> None:
+    tmp_settings_file.write_text('{"llm_resolver_api_key": {"x": "SECRET123"}}')
+    with caplog.at_level(logging.WARNING, logger="purl_resolver.settings_store"):
+        store.load()
+    assert "SECRET123" not in caplog.text
+
+
 class TestSettingsStoreSave:
     def test_save_and_load_roundtrip(self, store: SettingsStore):
         original = AppSettings(validate_db_urls=True, url_validation_timeout=15)
