@@ -45,7 +45,7 @@ sed -i "s/^SEARXNG_SECRET=.*/SEARXNG_SECRET=$(openssl rand -hex 32)/" .env
 docker compose up -d
 ```
 
-`docker compose up -d` starts the `app`, `db`, and `searxng` services. `scripts/update.sh` auto-generates `SEARXNG_SECRET` in `.env` when it is missing or empty. If you start the stack manually with `docker compose` and skip that, SearXNG starts with its built-in default key (`ultrasecretkey`); that is fine for this internal, non-exposed service but is not a real secret.
+`docker compose up -d` starts the `app`, `db`, and `searxng` services. `scripts/update.sh` auto-generates `SEARXNG_SECRET` in `.env` when it is missing or empty. If you start the stack manually with `docker compose` and skip that, SearXNG falls back to a non-default internal placeholder key (`sbom-helper-internal-fallback-secret`) so the container starts; that placeholder is shared and is not a real secret, so real deployments should set `SEARXNG_SECRET`.
 
 The web UI will be accessible at `https://<ip-address>:8443/` (port 8443 on all network interfaces by default).
 
@@ -57,7 +57,7 @@ The app reaches SearXNG over that internal URL; no API key or external search se
 
 ### Upgrade note
 
-The `searxng` service is always part of the compose stack, so the stack needs a non-empty `SEARXNG_SECRET` even when the LLM resolver is disabled. Existing deployments upgrading via `scripts/update.sh` get it generated automatically (added to `.env` if missing); manual `docker compose` users must set it themselves. The SearXNG image tag is `searxng/searxng:latest` and is intentionally unpinned; it may change behavior between restarts.
+The `searxng` service is always part of the compose stack, so the stack needs a non-empty `SEARXNG_SECRET` even when the LLM resolver is disabled. Existing deployments upgrading via `scripts/update.sh` get it generated automatically (added to `.env` if missing). Without it, the compose file falls back to a non-default internal placeholder (`sbom-helper-internal-fallback-secret`) that lets the container start but is shared, so real deployments should set `SEARXNG_SECRET`. The SearXNG image tag is `searxng/searxng:latest` and is intentionally unpinned; it may change behavior between restarts.
 
 ### Viewing logs
 
