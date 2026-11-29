@@ -468,11 +468,11 @@
 ## Logging and Observability
 
 ### Logging Layer (`logging_config.py`)
-- `configure_logging(level)` installs a single marked `StreamHandler` on the root logger, removes any previously installed marked handler, sets the root level, and installs `RedactingFilter`, `ContextFilter`, and `NoiseFilter` with `RedactingFormatter`. It also routes `uvicorn`, `uvicorn.error`, and `uvicorn.access` through the root handler (`propagate = True`, no local handlers) and pins `httpx`, `httpcore`, and `asyncio` to `WARNING`.
-- `RedactingFilter` rewrites `record.msg` and string `record.args`, and populates `record.exc_text` from redacted `exc_info` when no `exc_text` exists. `RedactingFormatter.format()` re-applies `redact_text()` to the fully formatted line as a safety net.
-- `redact_text(text)` masks secret key/value pairs (including JSON forms), `Authorization` values, `Bearer` tokens, and URL userinfo; `redact_url(url)` strips credentials from a URL or DSN while preserving scheme, host, port, path, query, and fragment.
+- `configure_logging(level)` installs a single marked `StreamHandler` on the root logger, removes any previously installed marked handler, sets the root level, and installs `NoiseFilter`, `RedactingFilter`, and `ContextFilter` in that order with `RedactingFormatter`. `NoiseFilter` runs first so it still sees the original `uvicorn.access` args before `RedactingFilter` collapses them. It also routes `uvicorn`, `uvicorn.error`, and `uvicorn.access` through the root handler (`propagate = True`, no local handlers) and pins `httpx`, `httpcore`, and `asyncio` to `WARNING`.
+- `RedactingFilter` is format-first: when `record.args` is present it renders `record.getMessage()`, redacts the resulting text, stores it in `record.msg`, and clears `record.args` (so tuple/list/dict/exception-object args cannot leak); otherwise it redacts `str(record.msg)`. It also redacts an existing `record.exc_text`, populates a redacted `exc_text` from `exc_info` when none exists, and redacts `stack_info`. `RedactingFormatter.format()` re-applies `redact_text()` to the fully formatted line as a safety net.
+- `redact_text(text)` masks secret key/value pairs (including JSON forms and prefixed names such as `llm_resolver_api_key`), `Authorization` values, `Bearer` tokens, and URL userinfo (with or without a username); `redact_url(url)` strips credentials from a URL or DSN while preserving scheme, host (including IPv6 brackets), port, path, query, and fragment.
 - `job_context(job_id)` / `current_job_id()` expose a `ContextVar`; `ContextFilter` derives `job_part` (`[job=<id>]`) from `record.job_id` or the context, and `logger_short` by stripping the `purl_resolver.` prefix.
-- `NoiseFilter` drops `uvicorn.access` records for `GET /health`, `GET /favicon.ico`, and `GET` paths under `/assets/` or `/logo_`.
+- `NoiseFilter` drops `uvicorn.access` records for `GET /health`, `GET` paths under `/assets/`, `/logo_`, `/favicon*`, or `/apple-touch-icon*`, and `GET /icons.svg`, but always keeps records whose status is `>= 400` (and non-GET requests).
 
 ### Format and Call Sites
 - The line format invariant is `%(asctime)s  %(levelname)-8s  %(logger_short)s%(job_part)s  %(message)s`; `formatTime` renders UTC with milliseconds and a `Z` suffix.
@@ -481,6 +481,7 @@
 
 ### Redaction Policy
 - Every stdout record passes through the record-level `RedactingFilter`; the formatter redaction is the second line of defense for text assembled after filtering.
+- The filter is handler-scoped, not logger-scoped: `RedactingFilter` must be attached to every in-process consumer handler. The stdout handler does; a future web Logs UI capture handler must attach it too, otherwise that handler sees the unredacted record.
 - The corrupt-`settings.json` warning in `settings_store.py` logs only the file path and never includes exception text.
 - `record.exc_info` remains on the record even after `exc_text` is redacted. In-process consumers (such as the planned web Logs UI) render exceptions via `record.exc_text` or the configured formatter, never from the raw exception object.
 

@@ -114,6 +114,7 @@ async def lifespan(app: FastAPI):
         app_settings.apk_resolver_enabled,
         app_settings.llm_resolver_enabled,
     )
+    logger.info("Log level: %s", logging.getLevelName(app_settings.log_level_as_int()))
 
     async def _expire_url_cache():
         while True:

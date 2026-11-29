@@ -152,6 +152,8 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
         updated = current.model_copy(update=update_data)
         store.save(updated)
         logger.info("Settings updated: %s", ", ".join(sorted(update_data)))
+        if "log_level" in update_data:
+            logger.info("Log level changed to %s", update_data["log_level"])
     else:
         updated = current
 

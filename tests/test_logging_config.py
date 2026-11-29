@@ -121,6 +121,65 @@ def test_redacting_filter_masks_args() -> None:
     assert "SECRET123" not in record.getMessage()
 
 
+def test_redacting_filter_masks_exception_object_arg() -> None:
+    record = logging.LogRecord(
+        "x", logging.WARNING, __file__, 1, "failed: %s",
+        (RuntimeError("url?api_key=SECRET123"),), None,
+    )
+    RedactingFilter().filter(record)
+    assert "SECRET123" not in record.getMessage()
+    assert record.args == ()
+
+
+def test_redacting_filter_preserves_placeholder_shape() -> None:
+    record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "token=%s", ("SECRET123",), None,
+    )
+    RedactingFilter().filter(record)
+    message = record.getMessage()
+    assert "SECRET123" not in message
+    assert "***" in message
+    assert record.args == ()
+
+
+def test_redacting_filter_masks_msg_and_structured_args() -> None:
+    msg_record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "api_key=SECRET123", (), None,
+    )
+    RedactingFilter().filter(msg_record)
+    assert "SECRET123" not in msg_record.getMessage()
+
+    dict_record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "payload=%s",
+        ({"api_key": "SECRET123"},), None,
+    )
+    RedactingFilter().filter(dict_record)
+    assert "SECRET123" not in dict_record.getMessage()
+
+    list_record = logging.LogRecord(
+        "x", logging.INFO, __file__, 1, "payload=%s",
+        ([{"client_secret": "SECRET123"}],), None,
+    )
+    RedactingFilter().filter(list_record)
+    assert "SECRET123" not in list_record.getMessage()
+
+
+def test_redacts_prefixed_secret_key_names() -> None:
+    out = redact_text("llm_resolver_api_key=SECRET123 librariesio_api_key=SECRET123")
+    assert "SECRET123" not in out
+    assert "llm_resolver_api_key=***" in out
+    assert "librariesio_api_key=***" in out
+
+
+def test_redacts_userinfo_with_empty_username() -> None:
+    out = redact_text("https://:pw@host/path")
+    assert "pw@" not in out
+
+
+def test_redact_url_preserves_ipv6_brackets() -> None:
+    assert redact_url("postgresql://u:p@[::1]:5432/db") == "postgresql://[::1]:5432/db"
+
+
 def test_redacting_filter_masks_exception_text() -> None:
     try:
         raise RuntimeError("bad https://libraries.io/api/GitHub/pip?api_key=SECRET123")
@@ -216,11 +275,11 @@ async def test_job_context_isolated_between_tasks() -> None:
     assert await asyncio.gather(with_ctx(), without_ctx()) == ["job-a", None]
 
 
-def _access_record(method: str, path: str) -> logging.LogRecord:
+def _access_record(method: str, path: str, status: int = 200) -> logging.LogRecord:
     return logging.LogRecord(
         "uvicorn.access", logging.INFO, __file__, 1,
         '%s - "%s %s HTTP/%s" %d',
-        ("127.0.0.1:1", method, path, "1.1", 200), None,
+        ("127.0.0.1:1", method, path, "1.1", status), None,
     )
 
 
@@ -230,6 +289,14 @@ def test_noise_filter_drops_health_and_static() -> None:
     assert f.filter(_access_record("GET", "/assets/index.js")) is False
     assert f.filter(_access_record("GET", "/logo_64x64.png")) is False
     assert f.filter(_access_record("GET", "/favicon.ico")) is False
+    assert f.filter(_access_record("GET", "/favicon.png")) is False
+    assert f.filter(_access_record("GET", "/apple-touch-icon.png")) is False
+    assert f.filter(_access_record("GET", "/icons.svg")) is False
+
+
+def test_noise_filter_keeps_error_status() -> None:
+    f = NoiseFilter()
+    assert f.filter(_access_record("GET", "/health", status=500)) is True
 
 
 def test_noise_filter_keeps_api_and_post() -> None:
@@ -291,3 +358,42 @@ def test_configure_logging_preserves_foreign_root_handler(restore_logging) -> No
         assert foreign in logging.getLogger().handlers
     finally:
         logging.getLogger().removeHandler(foreign)
+
+
+def test_second_handler_receives_clean_record(restore_logging) -> None:
+    captured: list[logging.LogRecord] = []
+
+    class CaptureHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            captured.append(record)
+
+    handler = CaptureHandler()
+    handler.addFilter(RedactingFilter())
+    root = logging.getLogger()
+    root.addHandler(handler)
+    probe = logging.getLogger("redact_probe")
+    probe.setLevel(logging.INFO)
+    probe.propagate = True
+    try:
+        try:
+            raise RuntimeError("url?api_key=SECRET123")
+        except RuntimeError as exc:
+            probe.warning("failed: %s", exc)
+    finally:
+        root.removeHandler(handler)
+        probe.handlers = []
+    assert captured
+    assert "SECRET123" not in captured[0].getMessage()
+    assert captured[0].args == ()
+
+
+def test_configure_logging_end_to_end_access_filter(restore_logging, capsys) -> None:
+    configure_logging("INFO")
+    access = logging.getLogger("uvicorn.access")
+    access.info('%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", "/health", "1.1", 200)
+    access.info(
+        '%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", "/api/v1/jobs/abc", "1.1", 200
+    )
+    out = capsys.readouterr().out
+    assert "/health" not in out
+    assert "/api/v1/jobs/abc" in out

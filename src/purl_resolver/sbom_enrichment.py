@@ -149,7 +149,6 @@ class SbomEnrichmentPipeline:
         CycloneDXParser.parse(sbom_data)
 
         components = collect_components(sbom_data)
-        logger.info("Collected %d components", len(components))
 
         # --- Ignore patterns filtering (before validation) ---
         if ignore_patterns:
@@ -185,6 +184,11 @@ class SbomEnrichmentPipeline:
                     obj["externalReferences"] = list(comp.existing_references)
 
         purls_to_resolve = [c for c in components if c.needs_enrichment]
+        logger.info(
+            "Collected %d components (%d need enrichment)",
+            len(components),
+            len(purls_to_resolve),
+        )
 
         seen: set[str] = set()
         unique_purls: list[str] = []

@@ -22,7 +22,7 @@ _JSON_RE = re.compile(
 )
 _AUTH_RE = re.compile(
     r"""(?ix)
-    \b(authorization)\b
+    (?<![A-Za-z0-9])(authorization)\b
     (['"]?)
     (\s*[=:]\s*)
     (?:
@@ -35,7 +35,7 @@ _AUTH_RE = re.compile(
 _BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]+=*")
 _KV_RE = re.compile(
     rf"""(?ix)
-    \b({_SECRET_NAME})\b
+    (?<![A-Za-z0-9])({_SECRET_NAME})\b
     (['"]?)
     (\s*[=:]\s*)
     (?:
@@ -45,7 +45,9 @@ _KV_RE = re.compile(
     )
     """
 )
-_USERINFO_RE = re.compile(r"(?i)([a-z][a-z0-9+.\-]*://)[^/\s:@]+(?::[^@\s/]+)?@")
+_USERINFO_RE = re.compile(
+    r"(?i)([a-z][a-z0-9+.\-]*://)[^/\s:@]*(?::[^@\s/]+)?@"
+)
 
 
 def redact_text(text: str) -> str:
@@ -60,29 +62,27 @@ def redact_text(text: str) -> str:
 
 
 class RedactingFilter(logging.Filter):
+    def __init__(self, name: str = "") -> None:
+        super().__init__(name)
+
     def filter(self, record: logging.LogRecord) -> bool:
-        record.msg = redact_text(str(record.msg))
-        record.args = _redact_args(record.args)
+        if record.args:
+            try:
+                message = record.getMessage()
+            except Exception:
+                message = f"{record.msg} {record.args}"
+            record.msg = redact_text(message)
+            record.args = ()
+        else:
+            record.msg = redact_text(str(record.msg))
         if record.exc_text:
             record.exc_text = redact_text(record.exc_text)
         elif record.exc_info:
             text = "".join(traceback.format_exception(*record.exc_info))
             record.exc_text = redact_text(text)
+        if record.stack_info:
+            record.stack_info = redact_text(record.stack_info)
         return True
-
-
-def _redact_args(args: object) -> object:
-    if isinstance(args, tuple):
-        return tuple(_redact_arg(a) for a in args)
-    if isinstance(args, list):
-        return [_redact_arg(a) for a in args]
-    if isinstance(args, dict):
-        return {k: _redact_arg(v) for k, v in args.items()}
-    return args
-
-
-def _redact_arg(value: object) -> object:
-    return redact_text(value) if isinstance(value, str) else value
 
 
 def redact_url(url: str | None) -> str | None:
@@ -95,6 +95,8 @@ def redact_url(url: str | None) -> str | None:
     if parts.username is None and parts.password is None:
         return url
     host = parts.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
     try:
         port = parts.port
     except ValueError:
@@ -144,8 +146,8 @@ class RedactingFormatter(logging.Formatter):
         return redact_text(super().format(record))
 
 
-_STATIC_PREFIXES = ("/assets/", "/logo_")
-_STATIC_PATHS = frozenset({"/favicon.ico"})
+_STATIC_PREFIXES = ("/assets/", "/logo_", "/favicon", "/apple-touch-icon")
+_STATIC_PATHS = frozenset({"/icons.svg"})
 _HANDLER_MARKER = "_sbom_helper_handler"
 
 
@@ -156,7 +158,10 @@ class NoiseFilter(logging.Filter):
         try:
             method = record.args[1]
             path = str(record.args[2]).split("?", 1)[0]
-        except (IndexError, TypeError):
+            status = record.args[4]
+        except (IndexError, KeyError, TypeError):
+            return True
+        if isinstance(status, int) and status >= 400:
             return True
         if method != "GET":
             return True
@@ -174,9 +179,9 @@ def configure_logging(level: int | str) -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     setattr(handler, _HANDLER_MARKER, True)
+    handler.addFilter(NoiseFilter())
     handler.addFilter(RedactingFilter())
     handler.addFilter(ContextFilter())
-    handler.addFilter(NoiseFilter())
     handler.setFormatter(RedactingFormatter())
     root.addHandler(handler)
 

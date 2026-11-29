@@ -261,6 +261,15 @@ class TestLibrariesIoSettings:
             client.patch("/api/v1/settings", json={"batch_max_items": 25})
         assert "Settings updated: batch_max_items" in caplog.text
 
+    def test_patch_logs_new_log_level(
+        self, client: TestClient, tmp_path: Path, caplog
+    ) -> None:
+        client.app.state.settings_store = SettingsStore(path=tmp_path / "settings.json")
+        with caplog.at_level(logging.INFO, logger="purl_resolver.routes.settings"):
+            response = client.patch("/api/v1/settings", json={"log_level": "DEBUG"})
+        assert response.status_code == 200
+        assert "Log level changed to DEBUG" in caplog.text
+
     def test_patch_invalid_batch_max_items(self, client: TestClient, tmp_path: Path) -> None:
         client.app.state.settings_store = SettingsStore(path=tmp_path / "settings.json")
         response = client.patch("/api/v1/settings", json={
