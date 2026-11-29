@@ -34,6 +34,35 @@ def test_redacts_authorization_basic() -> None:
     assert "dXNlcjpwYXNz" not in out
 
 
+def test_redacts_quoted_authorization() -> None:
+    out = redact_text('Authorization: "Basic dXNlcjpwYXNz"')
+    assert "dXNlcjpwYXNz" not in out
+
+
+def test_redacts_repr_authorization_dict() -> None:
+    out = redact_text("{'Authorization': 'Basic dXNlcjpwYXNz'}")
+    assert "dXNlcjpwYXNz" not in out
+
+
+def test_redacts_quoted_value_with_spaces() -> None:
+    out = redact_text('password="my secret pass"')
+    assert "my secret pass" not in out
+
+
+def test_redacts_single_quoted_repr_field() -> None:
+    out = redact_text("{'token': 'SECRET123'}")
+    assert "SECRET123" not in out
+
+
+def test_redacts_userinfo_in_text() -> None:
+    out = redact_text("postgresql://sbom:pw@db:5432/sbom")
+    assert "pw@" not in out
+
+
+def test_redact_url_invalid_returns_placeholder() -> None:
+    assert redact_url("https://[broken") == "<invalid-url>"
+
+
 def test_redacts_unbalanced_quoted_value() -> None:
     out = redact_text("token='abc")
     assert "abc" not in out
