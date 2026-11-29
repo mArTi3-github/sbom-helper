@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -340,3 +341,40 @@ class TestProcessJobProgress:
 
         statuses = [c.args[1] for c in mock_repo.update_status.call_args_list]
         assert statuses[-1] == "completed"
+
+    @pytest.mark.asyncio
+    async def test_process_job_logs_lifecycle(
+        self, manager, mock_repo, tmp_path, caplog
+    ) -> None:
+        record = JobRecord(
+            id="j1", type="sbom_enrich", status="queued",
+            params_json=json.dumps({"remove_unresolved_no_subcomponents": False}),
+        )
+        mock_repo.get.return_value = record
+        resolver = FakeResolver(
+            resolution=Resolution(
+                purl="pkg:pypi/requests@2.31.0",
+                repository_url="https://github.com/psf/requests",
+            ),
+        )
+        manager._resolution_service = PurlResolutionService(InMemoryCache(), [resolver])
+        sbom = {
+            "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
+            "components": [
+                {"type": "library", "name": "requests", "version": "2.31.0",
+                 "purl": "pkg:pypi/requests@2.31.0"},
+                {"type": "library", "name": "flask", "version": "3.0.0",
+                 "purl": "pkg:pypi/flask@3.0.0"},
+            ],
+        }
+        with caplog.at_level(logging.INFO), patch(
+            "purl_resolver.job_manager.JOBS_DIR", tmp_path
+        ):
+            (tmp_path / "j1").mkdir(parents=True)
+            (tmp_path / "j1" / "input.json").write_text(json.dumps(sbom))
+            await manager._process_job("j1")
+
+        assert "Job j1 started" in caplog.text
+        assert "Job j1 completed" in caplog.text
+        assert "Collected 2 components" in caplog.text
+        assert "Resolving 2 unique PURLs" in caplog.text

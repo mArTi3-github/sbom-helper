@@ -13,6 +13,7 @@ from typing import Any
 import asyncpg
 
 from .job_repository import JobRecord, JobRepository, _new_id, _now
+from .logging_config import job_context
 from .sbom.parser import SbomParseError
 from .sbom_enrichment import SbomEnrichmentPipeline
 from .service import PurlResolutionService
@@ -193,6 +194,10 @@ class JobManager:
                 self._queue.task_done()
 
     async def _process_job(self, job_id: str) -> None:
+        with job_context(job_id):
+            await self._process_job_inner(job_id)
+
+    async def _process_job_inner(self, job_id: str) -> None:
         record = await self._repo.get(job_id)
         if not record:
             return
@@ -211,6 +216,8 @@ class JobManager:
             return
 
         await self._repo.update_status(job_id, "running", started_at=_now())
+        started = time.monotonic()
+        logger.info("Job %s started (file=%s)", job_id, record.input_filename)
 
         record = await self._repo.get(job_id)
         if record and record.cancel_requested:
@@ -253,6 +260,16 @@ class JobManager:
                 results_json=json.dumps(result.report.get("results", [])),
                 finished_at=_now(),
             )
+            summary = result.report["summary"]
+            logger.info(
+                "Job %s completed in %.1fs: found=%d not_found=%d skipped=%d removed=%d",
+                job_id,
+                time.monotonic() - started,
+                summary["found"],
+                summary["not_found"],
+                summary["skipped"],
+                summary["removed"],
+            )
 
         except SbomParseError as e:
             await self._repo.update_status(
@@ -261,12 +278,25 @@ class JobManager:
                 error_message=f"Invalid SBOM: {e}",
                 finished_at=_now(),
             )
+            logger.warning(
+                "Job %s failed after %.1fs: %s",
+                job_id,
+                time.monotonic() - started,
+                e,
+            )
         except Exception as e:
             await self._repo.update_status(
                 job_id,
                 "failed",
                 error_message=str(e),
                 finished_at=_now(),
+            )
+            logger.warning(
+                "Job %s failed after %.1fs: %s",
+                job_id,
+                time.monotonic() - started,
+                e,
+                exc_info=True,
             )
 
     async def _run_cleanup(self) -> None:

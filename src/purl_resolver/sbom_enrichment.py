@@ -149,6 +149,7 @@ class SbomEnrichmentPipeline:
         CycloneDXParser.parse(sbom_data)
 
         components = collect_components(sbom_data)
+        logger.info("Collected %d components", len(components))
 
         # --- Ignore patterns filtering (before validation) ---
         if ignore_patterns:
@@ -199,6 +200,8 @@ class SbomEnrichmentPipeline:
             if n not in seen:
                 seen.add(n)
                 unique_purls.append(comp.purl)
+
+        logger.info("Resolving %d unique PURLs", len(unique_purls))
 
         if progress_reporter is not None:
             await progress_reporter.on_phase("resolving")
