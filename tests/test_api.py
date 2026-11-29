@@ -270,6 +270,20 @@ class TestLibrariesIoSettings:
         assert response.status_code == 200
         assert "Log level changed to DEBUG" in caplog.text
 
+    def test_patch_log_level_null_is_noop(
+        self, client: TestClient, tmp_path: Path
+    ) -> None:
+        store = SettingsStore(path=tmp_path / "settings.json")
+        client.app.state.settings_store = store
+        client.patch("/api/v1/settings", json={"log_level": "DEBUG"})
+        try:
+            before = store.load().log_level
+            response = client.patch("/api/v1/settings", json={"log_level": None})
+            assert response.status_code == 200
+            assert store.load().log_level == before == "DEBUG"
+        finally:
+            client.patch("/api/v1/settings", json={"log_level": "INFO"})
+
     def test_patch_invalid_batch_max_items(self, client: TestClient, tmp_path: Path) -> None:
         client.app.state.settings_store = SettingsStore(path=tmp_path / "settings.json")
         response = client.patch("/api/v1/settings", json={

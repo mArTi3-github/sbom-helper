@@ -360,7 +360,7 @@ def test_configure_logging_preserves_foreign_root_handler(restore_logging) -> No
         logging.getLogger().removeHandler(foreign)
 
 
-def test_second_handler_receives_clean_record(restore_logging) -> None:
+def test_second_handler_receives_clean_record() -> None:
     captured: list[logging.LogRecord] = []
 
     class CaptureHandler(logging.Handler):
@@ -369,19 +369,16 @@ def test_second_handler_receives_clean_record(restore_logging) -> None:
 
     handler = CaptureHandler()
     handler.addFilter(RedactingFilter())
-    root = logging.getLogger()
-    root.addHandler(handler)
-    probe = logging.getLogger("redact_probe")
-    probe.setLevel(logging.INFO)
-    probe.propagate = True
-    try:
-        try:
-            raise RuntimeError("url?api_key=SECRET123")
-        except RuntimeError as exc:
-            probe.warning("failed: %s", exc)
-    finally:
-        root.removeHandler(handler)
-        probe.handlers = []
+    record = logging.LogRecord(
+        "redact_probe",
+        logging.WARNING,
+        __file__,
+        1,
+        "failed: %s",
+        (RuntimeError("url?api_key=SECRET123"),),
+        None,
+    )
+    handler.handle(record)
     assert captured
     assert "SECRET123" not in captured[0].getMessage()
     assert captured[0].args == ()

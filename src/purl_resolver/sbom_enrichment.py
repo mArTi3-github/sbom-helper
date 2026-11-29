@@ -205,7 +205,11 @@ class SbomEnrichmentPipeline:
                 seen.add(n)
                 unique_purls.append(comp.purl)
 
-        logger.info("Resolving %d unique PURLs", len(unique_purls))
+        logger.info(
+            "Resolving %d unique PURL%s",
+            len(unique_purls),
+            "" if len(unique_purls) == 1 else "s",
+        )
 
         if progress_reporter is not None:
             await progress_reporter.on_phase("resolving")

@@ -70,8 +70,8 @@ The `app` service writes one formatted line per event (exception records append 
 
 ```
 2026-11-29T13:10:42.123Z  INFO      sbom_enrichment  Collected 2 components (1 need enrichment)
-2026-11-29T13:10:42.456Z  INFO      sbom_enrichment  Resolving 1 unique PURLs
-2026-11-29T13:10:43.451Z  WARNING   job_manager  [job=7d1f0c2e]  Job 7d1f0c2e failed after 3.2s: <error>
+2026-11-29T13:10:42.456Z  INFO      sbom_enrichment  Resolving 1 unique PURL
+2026-11-29T13:10:43.451Z  WARNING   job_manager [job=7d1f0c2e]  Job 7d1f0c2e failed after 3.2s: <error>
 ```
 
 - Timestamps are UTC with millisecond precision and a `Z` suffix.

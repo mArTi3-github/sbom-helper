@@ -148,6 +148,9 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
     ):
         del update_data["llm_resolver_max_tool_rounds"]
 
+    if "log_level" in update_data and update_data["log_level"] is None:
+        del update_data["log_level"]
+
     if update_data:
         updated = current.model_copy(update=update_data)
         store.save(updated)
