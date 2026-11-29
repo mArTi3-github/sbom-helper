@@ -29,6 +29,22 @@ def test_redacts_authorization_bearer() -> None:
     assert "abc.def.ghi" not in out
 
 
+def test_redacts_authorization_basic() -> None:
+    out = redact_text("Authorization: Basic dXNlcjpwYXNz")
+    assert "dXNlcjpwYXNz" not in out
+
+
+def test_redacts_unbalanced_quoted_value() -> None:
+    out = redact_text("token='abc")
+    assert "abc" not in out
+
+
+def test_redacts_private_key_and_client_secret() -> None:
+    out = redact_text("private_key=ABC123 client_secret=DEF456")
+    assert "ABC123" not in out
+    assert "DEF456" not in out
+
+
 def test_redacts_json_secret_fields() -> None:
     out = redact_text('{"api_key": "SECRET123", "name": "x"}')
     assert "SECRET123" not in out
