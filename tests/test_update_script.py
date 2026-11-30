@@ -270,3 +270,31 @@ def test_switching_branch_uses_branch_head(make_deploy: DeployFixture) -> None:
     assert (fx.work / "src" / "new.txt").read_text() == "target\n"
     assert (fx.work / "README.md").read_text() == "v1\n"
     assert "diverged" not in result.stdout
+
+
+def test_failed_build_rolls_back_without_rebuild(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update(env={"DOCKER_FAIL_MATCH": "--build"})
+    assert result.returncode != 0
+    calls = fx.docker_calls()
+    assert "tag sha256:previous sbom-helper:latest" in calls
+    assert "up -d --no-build" in calls
+    assert calls.count("--build") == 1
+    assert "Rolled back to previous image" in result.stdout
+
+
+def test_failure_before_deploy_does_not_touch_containers(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    (fx.work / "README.md").write_text("local commit\n")
+    fx.git(fx.work, "commit", "-qam", "local")
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update()
+    assert result.returncode != 0
+    calls = fx.docker_calls()
+    assert "up -d" not in calls
+    assert "tag " not in calls

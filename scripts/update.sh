@@ -29,6 +29,8 @@ SEARXNG_IMAGE="searxng/searxng:latest"
 OLD_HEAD=""
 TARGET=""
 STASH_REF=""
+PREVIOUS_IMAGE_ID=""
+DEPLOY_STARTED=false
 ts()  { date '+%Y-%m-%d %H:%M:%S'; }
 log()  { printf "[deploy %s] %s\n" "$(ts)" "$*"; }
 error(){ printf "[deploy %s] ERROR: %s\n" "$(ts)" "$*"; }
@@ -136,12 +138,40 @@ maybe_reexec() {
   exec bash "$SCRIPT_DIR/scripts/update.sh" "${ORIG_ARGS[@]}"
 }
 
+capture_previous_image() {
+  PREVIOUS_IMAGE_ID=""
+  if docker inspect -f '{{.Image}}' sbom-helper >/dev/null 2>&1; then
+    PREVIOUS_IMAGE_ID="$(docker inspect -f '{{.Image}}' sbom-helper)"
+  elif docker image inspect -f '{{.Id}}' sbom-helper:latest >/dev/null 2>&1; then
+    PREVIOUS_IMAGE_ID="$(docker image inspect -f '{{.Id}}' sbom-helper:latest)"
+  fi
+  if [ -n "$PREVIOUS_IMAGE_ID" ]; then
+    docker tag "$PREVIOUS_IMAGE_ID" sbom-helper:previous || true
+    log "Saved previous app image as sbom-helper:previous ($PREVIOUS_IMAGE_ID)."
+  else
+    log "No previous app image found; rollback will be unavailable."
+  fi
+}
+
 cleanup() {
   local exit_code=$?
-  if [ $exit_code -ne 0 ]; then
-    error "Deploy failed (exit $exit_code). Attempting to restart previous containers..."
-    docker compose "${COMPOSE_FILES[@]}" up -d || \
-      error "Rollback failed — manual intervention required."
+  if [ $exit_code -eq 0 ]; then
+    return 0
+  fi
+  if [ "$DEPLOY_STARTED" != true ]; then
+    error "Deploy failed before build (exit $exit_code). Containers were not changed."
+    return 0
+  fi
+  error "Deploy failed (exit $exit_code). Attempting rollback..."
+  if [ -z "$PREVIOUS_IMAGE_ID" ]; then
+    error "No previous app image available — manual intervention required."
+    return 0
+  fi
+  if docker tag "$PREVIOUS_IMAGE_ID" sbom-helper:latest && \
+     docker compose "${COMPOSE_FILES[@]}" up -d --no-build --remove-orphans --wait --wait-timeout 120; then
+    error "Rolled back to previous image."
+  else
+    error "Rollback failed — manual intervention required."
   fi
 }
 trap cleanup EXIT
@@ -153,6 +183,7 @@ log "Checking git state..."
 ensure_searxng_writable
 reconcile_git
 maybe_reexec
+capture_previous_image
 
 # ------------------------------------------------------------------
 # 2. Pull updated base images
@@ -182,6 +213,7 @@ fi
 # ------------------------------------------------------------------
 log "Rebuilding and restarting containers..."
 BUILD_START=$(date +%s)
+DEPLOY_STARTED=true
 debug "Build command: docker compose ${COMPOSE_FILES[*]} up -d --build --remove-orphans --wait --wait-timeout 120"
 if ! docker compose "${COMPOSE_FILES[@]}" up -d --build --remove-orphans --wait --wait-timeout 120 2>&1; then
   error "Containers failed to become healthy within 120s."
