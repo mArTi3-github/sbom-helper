@@ -75,15 +75,15 @@ ensure_searxng_writable() {
 }
 
 reconcile_git() {
-  OLD_HEAD="$(git rev-parse HEAD)"
+  log "Fetching origin/$BRANCH..."
+  git fetch origin "$BRANCH"
   local current_branch
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [ "$current_branch" != "$BRANCH" ]; then
     log "Switching to branch '$BRANCH'..."
     git checkout "$BRANCH"
   fi
-  log "Fetching origin/$BRANCH..."
-  git fetch origin "$BRANCH"
+  OLD_HEAD="$(git rev-parse HEAD)"
   TARGET="$(git rev-parse "origin/$BRANCH")"
   if [ "$OLD_HEAD" = "$TARGET" ]; then
     log "Already up to date with origin/$BRANCH."

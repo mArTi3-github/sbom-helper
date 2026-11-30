@@ -234,3 +234,17 @@ def test_diverged_branch_aborts_before_build(make_deploy: DeployFixture) -> None
     assert result.returncode != 0
     assert "diverged" in result.stdout
     assert "up -d --build" not in fx.docker_calls()
+
+
+def test_switching_branch_uses_branch_head(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    fx.git(fx.work, "checkout", "-q", "-b", "dev")
+    (fx.work / "README.md").write_text("dev\n")
+    fx.git(fx.work, "commit", "-qam", "dev commit")
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update("main")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert (fx.work / "README.md").read_text() == "v1\n"
+    assert "diverged" not in result.stdout
