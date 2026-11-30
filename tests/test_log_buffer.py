@@ -2,9 +2,18 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
 
-from purl_resolver.log_buffer import LogBuffer
-from purl_resolver.logging_config import job_context
+import pytest
+
+from purl_resolver.log_buffer import (
+    LogBuffer,
+    LogCaptureFilter,
+    LogCaptureHandler,
+    install_capture_handler,
+    remove_capture_handler,
+)
+from purl_resolver.logging_config import RedactingFilter, job_context
 
 
 def _record(
@@ -84,3 +93,96 @@ def test_snapshot_meta_empty_and_filled() -> None:
     assert meta["oldest_seq"] == 1
     assert meta["latest_seq"] == 1
     assert meta["session_id"] == buffer.session_id
+
+
+@pytest.fixture
+def restore_root_handlers():
+    root = logging.getLogger()
+    saved = list(root.handlers)
+    yield root
+    root.handlers = saved
+
+
+def test_capture_handler_stores_redacted_record() -> None:
+    buffer = LogBuffer()
+    handler = LogCaptureHandler(buffer)
+    handler.addFilter(RedactingFilter())
+    try:
+        raise RuntimeError("boom https://libraries.io/x?api_key=SECRET123")
+    except RuntimeError:
+        record = logging.LogRecord(
+            "purl_resolver.service", logging.ERROR, __file__, 1,
+            "failed %s", ("https://libraries.io/x?api_key=SECRET123",), sys.exc_info(),
+        )
+    handler.handle(record)
+    entry = buffer.history(limit=1)[0]
+    assert "SECRET123" not in entry.message
+    assert "SECRET123" not in (entry.exc_text or "")
+    assert "boom" in (entry.exc_text or "")
+    assert not hasattr(entry, "exc_info")
+
+
+def test_capture_filter_excludes_logs_route_and_access() -> None:
+    f = LogCaptureFilter()
+    access_stream = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", "GET", "/api/v1/logs/stream", "1.1", 200), None,
+    )
+    access_jobs = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", "GET", "/api/v1/jobs/abc", "1.1", 200), None,
+    )
+    own = logging.LogRecord(
+        "purl_resolver.routes.logs", logging.INFO, __file__, 1, "x", (), None
+    )
+    assert f.filter(access_stream) is False
+    assert f.filter(own) is False
+    assert f.filter(access_jobs) is True
+
+
+def test_install_capture_handler_is_idempotent_and_first(
+    restore_root_handlers,
+) -> None:
+    root = restore_root_handlers
+    buffer = LogBuffer()
+    first = install_capture_handler(buffer)
+    second = install_capture_handler(buffer)
+    marked = [h for h in root.handlers if getattr(h, "_sbom_log_capture", False)]
+    assert marked == [second]
+    assert root.handlers[0] is second
+    remove_capture_handler(second)
+    assert first not in root.handlers
+
+
+def test_capture_survives_configure_logging(restore_root_handlers) -> None:
+    from purl_resolver.logging_config import configure_logging
+
+    root = restore_root_handlers
+    buffer = LogBuffer()
+    handler = install_capture_handler(buffer)
+    configure_logging("INFO")
+    assert handler in root.handlers
+    assert root.handlers[0] is handler
+    remove_capture_handler(handler)
+
+
+def test_capture_does_not_break_stdout_noise_filter(
+    restore_root_handlers, capsys
+) -> None:
+    from purl_resolver.logging_config import configure_logging
+
+    configure_logging("INFO")
+    buffer = LogBuffer()
+    handler = install_capture_handler(buffer)
+    try:
+        access = logging.getLogger("uvicorn.access")
+        access.info(
+            '%s - "%s %s HTTP/%s" %d',
+            "127.0.0.1:1", "GET", "/health", "1.1", 200,
+        )
+        assert "/health" not in capsys.readouterr().out
+        assert buffer.history() == []
+    finally:
+        remove_capture_handler(handler)

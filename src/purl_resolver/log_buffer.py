@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from .logging_config import current_job_id, redact_text
+from .logging_config import (
+    NoiseFilter,
+    RedactingFilter,
+    access_request_target,
+    current_job_id,
+    redact_text,
+)
 
 DEFAULT_BUFFER_SIZE = 2000
 LEVEL_NO = {
@@ -121,3 +127,51 @@ class LogBuffer:
             "oldest_seq": entries[0].seq if entries else None,
             "latest_seq": entries[-1].seq if entries else None,
         }
+
+
+_CAPTURE_MARKER = "_sbom_log_capture"
+_EXCLUDED_LOGGERS = frozenset({
+    "purl_resolver.routes.logs",
+    "purl_resolver.log_buffer",
+})
+
+
+class LogCaptureFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name in _EXCLUDED_LOGGERS:
+            return False
+        if record.name == "uvicorn.access":
+            target = access_request_target(record)
+            if target is not None and target[1].startswith("/api/v1/logs"):
+                return False
+        return True
+
+
+class LogCaptureHandler(logging.Handler):
+    def __init__(self, buffer: LogBuffer) -> None:
+        super().__init__(level=logging.DEBUG)
+        self.buffer = buffer
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self.buffer.append(record)
+        except Exception:
+            self.handleError(record)
+
+
+def install_capture_handler(buffer: LogBuffer) -> LogCaptureHandler:
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if getattr(handler, _CAPTURE_MARKER, False):
+            root.removeHandler(handler)
+    handler = LogCaptureHandler(buffer)
+    setattr(handler, _CAPTURE_MARKER, True)
+    handler.addFilter(NoiseFilter())
+    handler.addFilter(LogCaptureFilter())
+    handler.addFilter(RedactingFilter())
+    root.handlers.insert(0, handler)
+    return handler
+
+
+def remove_capture_handler(handler: LogCaptureHandler) -> None:
+    logging.getLogger().removeHandler(handler)
