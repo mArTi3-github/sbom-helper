@@ -353,7 +353,7 @@ git commit -m "fix(deploy): restore searxng ownership before git operations"
 - Test: `tests/test_update_script.py`
 
 **Interfaces:**
-- Produces `reconcile_git() -> int`; sets globals `OLD_HEAD`, `TARGET`, `STASH_REF`; returns 1 on divergence.
+- Produces `reconcile_git() -> int`; sets globals `OLD_HEAD`, `TARGET`, `STASH_REF`; returns 1 on divergence. `OLD_HEAD` is captured after `git fetch` and `git checkout`, so the baseline is the target branch.
 - Replaces the old `git diff` stash block, `git checkout`, and `git pull`.
 - Consumes `BRANCH`, `SEARXNG_DIR`; `ensure_searxng_writable` runs before it.
 
@@ -413,13 +413,27 @@ def test_diverged_branch_aborts_before_build(make_deploy: DeployFixture) -> None
     assert result.returncode != 0
     assert "diverged" in result.stdout
     assert "up -d --build" not in fx.docker_calls()
+
+
+def test_switching_branch_uses_branch_head(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    fx.git(fx.work, "checkout", "-q", "-b", "dev")
+    (fx.work / "README.md").write_text("dev\n")
+    fx.git(fx.work, "commit", "-qam", "dev commit")
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update("main")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert (fx.work / "README.md").read_text() == "v1\n"
+    assert "diverged" not in result.stdout
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged"`
+Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged or switching"`
 
-Expected: `test_clean_fast_forward` PASSES against the old script (it is the regression baseline); the interrupted-update, tracked-stash, and divergence tests FAIL because the old script uses `stash pop` and aborts on untracked collisions.
+Expected: `test_clean_fast_forward` PASSES against the old script (it is the regression baseline); the interrupted-update, tracked-stash, divergence, and branch-switch tests FAIL because the old script uses `stash pop`, aborts on untracked collisions, and captures `OLD_HEAD` before switching branches.
 
 - [ ] **Step 3: Replace stash/checkout/pull with `reconcile_git`**
 
@@ -429,15 +443,15 @@ Implement `reconcile_git`:
 
 ```bash
 reconcile_git() {
-  OLD_HEAD="$(git rev-parse HEAD)"
+  log "Fetching origin/$BRANCH..."
+  git fetch origin "$BRANCH"
   local current_branch
   current_branch="$(git rev-parse --abbrev-ref HEAD)"
   if [ "$current_branch" != "$BRANCH" ]; then
     log "Switching to branch '$BRANCH'..."
     git checkout "$BRANCH"
   fi
-  log "Fetching origin/$BRANCH..."
-  git fetch origin "$BRANCH"
+  OLD_HEAD="$(git rev-parse HEAD)"
   TARGET="$(git rev-parse "origin/$BRANCH")"
   if [ "$OLD_HEAD" = "$TARGET" ]; then
     log "Already up to date with origin/$BRANCH."
@@ -483,9 +497,9 @@ Remove the final `git stash pop` block entirely.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged"`
+Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged or switching"`
 
-Expected: all four tests PASS.
+Expected: all five tests PASS.
 
 - [ ] **Step 5: Commit**
 

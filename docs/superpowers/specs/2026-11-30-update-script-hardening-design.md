@@ -117,26 +117,29 @@ docker run --rm -v "$SCRIPT_DIR/searxng:/target" \
 
 Порядок:
 
-1. `git checkout "$BRANCH"` (как сейчас). Если переключение невозможно из-за
-   локальных изменений — abort с сообщением, без авто-stash.
-2. `git fetch origin "$BRANCH"` — без изменения рабочего дерева.
-3. `TARGET="$(git rev-parse "origin/$BRANCH")"`.
-4. Если `HEAD == TARGET` — обновление кода не требуется.
-5. Если `HEAD` не является предком `TARGET` — abort: ветки разошлись, нужен
+1. `git fetch origin "$BRANCH"` — без изменения рабочего дерева; обновляет
+   `origin/$BRANCH` и делает доступной ветку, которой ещё нет локально.
+2. `git checkout "$BRANCH"` (если текущая ветка другая). Если переключение
+   невозможно из-за локальных изменений — abort с сообщением, без авто-stash.
+3. `OLD_HEAD="$(git rev-parse HEAD)"` — **после** переключения, чтобы базой был
+   целевой бранч, а не покинутая ветка.
+4. `TARGET="$(git rev-parse "origin/$BRANCH")"`.
+5. Если `OLD_HEAD == TARGET` — обновление кода не требуется.
+6. Если `OLD_HEAD` не является предком `TARGET` — abort: ветки разошлись, нужен
    ручной разбор. Автоматический merge не делаем.
-6. Собираем:
-   - `CHANGED` — пути, изменённые между `HEAD` и `TARGET`;
+7. Собираем:
+   - `CHANGED` — пути, изменённые между `OLD_HEAD` и `TARGET`;
    - `UNTRACKED` — `git ls-files --others --exclude-standard`;
-   - `DIRTY` — `git diff --name-only HEAD` (staged + unstaged tracked).
-7. Если `UNTRACKED ∩ CHANGED` непусто — это признак прерванного предыдущего
+   - `DIRTY` — `git diff --name-only OLD_HEAD` (staged + unstaged tracked).
+8. Если `UNTRACKED ∩ CHANGED` непусто — это признак прерванного предыдущего
    обновления. Выполняется `git reset --hard "$TARGET"`. Проверено: такой reset
    перезаписывает только untracked-файлы, чьи пути есть в целевом коммите, и
    оставляет `.env`, `data/` и прочие неконфликтующие untracked-файлы.
-8. Иначе, если `DIRTY` непусто — `git stash push -m "auto-stash before deploy ..."`
+9. Иначе, если `DIRTY` непусто — `git stash push -m "auto-stash before deploy ..."`
    (только tracked), запоминаем ref и **не делаем `stash pop`**. В лог пишем,
    как восстановить изменения вручную. Это осознанно: авто-pop после обновления
    может вернуть несовместимые правки и снова сломать дерево.
-9. Иначе — `git merge --ff-only "$TARGET"`.
+10. Иначе — `git merge --ff-only "$TARGET"`.
 
 После успешного обновления, если `scripts/update.sh` изменился между старым
 `HEAD` и новым:
