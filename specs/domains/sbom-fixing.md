@@ -264,7 +264,7 @@ Rules mutate a deep copy and never create issues; all issues come from a separat
 | # | Rule ID | Default | Behavior | `count` |
 |---|---|---|---|---|
 | 1 | `reorder` | on | Orders every covered object: root keys `bomFormat`, `specVersion`, `serialNumber`, `version`, `metadata`, `components`, `annotations`; then `metadata` keys `timestamp`, `component`; then `metadata.component` keys `type`, `name`, `version`, `manufacturer`; then each component of the root `components[]` tree recursively (pre-order): `type`, `name`, `version`, `purl`, `externalReferences`, `properties`, `components`. Remaining keys keep their original relative order; `metadata.component.components` is not traversed; non-object nodes are skipped | Number of objects whose key order changed: root, `metadata`, `metadata.component`, and each component of the `components[]` tree count 1 each |
-| 2 | `set_spec_version` | on | Set `specVersion` to trimmed `spec_version` (add if absent) | 1 if value changed/added else 0 |
+| 2 | `set_spec_version` | on | Set `specVersion` to trimmed `spec_version` (add if absent) and, when `$schema` is a string containing `bom-X.Y.schema.json`, replace the version in that substring with the target version | 1 if `specVersion` changed/added or `$schema` changed, else 0 |
 | 3 | `increment_version` | on | Increment `version` by 1 when it is an integer (not `bool`) | 1 if incremented |
 | 4 | `add_timestamp` | on | Add `metadata.timestamp` (current UTC, `YYYY-MM-DDTHH:MM:SSZ`) only when it is absent, `null`, or `""`; an existing non-empty value is never overwritten (a non-null, non-string value is left in place and reported) | 1 if added |
 | 5 | `add_manufacturer` | on | When `metadata.component` is an object: treat `manufacturer` as absent when it is not an object or its `name` is not a non-empty string, then write `{"name": "<manufacturer>"}`; an existing valid `manufacturer` is never changed and `supplier` is never read or modified | 1 if written else 0 |
@@ -279,6 +279,8 @@ Rules mutate a deep copy and never create issues; all issues come from a separat
 | 14 | `licenses.filter_non_proprietary` | **off** | Keep only entries where the entry is an object whose `license` is an object with `name` exactly `Proprietary`; when at least one entry is removed and none remain, delete the `licenses` key; a non-list `licenses` and an already-empty array are left unchanged | Number of removed license entries |
 | 15 | `licenses.add_proprietary` | **off** | For components matching at least one `licenses.add_patterns` pair (top-level field exists and is not `null`, pattern is a case-sensitive substring of `str(value)`; blank pairs ignored): append `{"license": {"name": "Proprietary"}}` unless already present; absent/`null` `licenses` becomes `[]`, non-list `licenses` is skipped, existing entries are preserved | Number of components that received an entry |
 | 16 | `licenses.remove_proprietary_source_references` | **off** | For components with a proprietary license: remove `externalReferences` items whose `type` is exactly `vcs` or `source-distribution`; other items are preserved; an emptied array stays `[]` and the key is never removed; a non-list `externalReferences` is skipped | Number of removed reference entries |
+
+`$schema` synchronization is textual and local: only the first `bom-X.Y.schema.json` substring is replaced, while the URL scheme, host, path, query, and fragment are preserved. A missing, `null`, non-string, or non-matching `$schema` is left untouched and is never created. `$schema` is not added to the root reorder priority, so its key position does not change.
 
 A leaf is a component whose own `components` value is absent, `null`, not an array, or an empty array; a component with a non-empty `components` array is a container and is never removed by rules 6–8. The leaf set is computed once before the removal phase, so a container whose children were removed in the same run is not removed and is not re-checked.
 
@@ -452,6 +454,8 @@ Known side effect: removing `components[].licenses` can surface `component.missi
 - Issues are collected **only** from the final fixed document; rules never emit issues, so there are no cascading duplicates.
 - The `reorder` rule (rule 1) is the final mutation; no rule runs after it.
 - `spec_version` is validated as `^\d+\.\d+$` regardless of `set_spec_version`; values outside `1.6`/`1.7` are allowed but reported as `root.spec_version_not_allowed`.
+- `set_spec_version` updates the version segment of an existing `bom-X.Y.schema.json` `$schema` value and never creates or reorders `$schema`.
+- A `$schema` value that does not contain `bom-X.Y.schema.json` is not a rule error and is left unchanged.
 - `manufacturer` is trimmed and must be a non-empty string regardless of `add_manufacturer`; an empty/whitespace value is rejected by the model validator.
 - `metadata.timestamp` is added only when absent, `null`, or empty string. It is reported as `metadata.missing_timestamp` when absent, `null`, empty, or a non-string value. An existing non-empty string is never overwritten, and its format is not validated or reported.
 - Nothing is removed by default: leaf removal requires enabling its rules, optional-field removal requires an explicit `remove_fields` selection, and no selection survives a file change.
