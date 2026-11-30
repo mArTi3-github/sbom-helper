@@ -211,6 +211,23 @@ def test_interrupted_update_with_untracked_collision_is_reset(
     assert "interrupted update" in result.stdout
 
 
+def test_interrupted_update_preserves_tracked_edits(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n", "src/other.txt": "other\n"})
+    (fx.work / "src").mkdir()
+    (fx.work / "src" / "new.txt").write_text("partial\n")
+    (fx.work / "README.md").write_text("local edit\n")
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert len(fx.stash_list().splitlines()) == 1
+    assert fx.git(fx.work, "show", "refs/stash:README.md").stdout == "local edit\n"
+    assert "NOT restored automatically" in result.stdout
+
+
 def test_tracked_changes_are_stashed_and_not_restored(
     make_deploy: DeployFixture,
 ) -> None:

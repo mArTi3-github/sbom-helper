@@ -106,12 +106,18 @@ reconcile_git() {
   if [ -n "$collisions" ]; then
     log "Detected an interrupted update; resetting working tree to origin/$BRANCH..."
     debug "Overwriting untracked paths: $collisions"
+    if [ -n "$(git diff --name-only "$OLD_HEAD")" ]; then
+      log "Uncommitted tracked changes detected — stashing before reset..."
+      git stash push -m "auto-stash before interrupted-update repair $(date '+%Y-%m-%d %H:%M:%S')"
+      STASH_REF="$(git rev-parse refs/stash)"
+      log "Tracked changes saved to stash '$STASH_REF'; they are NOT restored automatically. Restore with: git stash pop $STASH_REF"
+    fi
     git reset --hard "$TARGET"
   else
     if [ -n "$(git diff --name-only "$OLD_HEAD")" ]; then
       log "Uncommitted tracked changes detected — stashing..."
       git stash push -m "auto-stash before deploy $(date '+%Y-%m-%d %H:%M:%S')"
-      STASH_REF="$(git stash list --format='%gd' -n 1)"
+      STASH_REF="$(git rev-parse refs/stash)"
       log "Changes saved to stash '$STASH_REF'; they are NOT restored automatically. Restore with: git stash pop $STASH_REF"
     fi
     git merge --ff-only "$TARGET"
