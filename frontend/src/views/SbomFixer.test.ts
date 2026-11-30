@@ -308,6 +308,9 @@ describe('SbomFixer.vue', () => {
     expect((wrapper.find('.spec-version-input').element as HTMLInputElement).value).toBe('1.7')
     expect((wrapper.find(rule('reorder')).element as HTMLInputElement).checked).toBe(true)
     expect(wrapper.find('.fix-button').exists()).toBe(true)
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.find(rule('reorder')).setValue(false)
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('does not block the page when settings fail to load', async () => {
@@ -401,6 +404,7 @@ describe('SbomFixer.vue', () => {
 
   it('saves the three leaf removal flags as disabled by default', async () => {
     const wrapper = await mountFixer()
+    await wrapper.find(rule('reorder')).setValue(false)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     const saved = saveFixOptionsMock.mock.calls[0][0] as SbomFixOptions
@@ -525,6 +529,7 @@ describe('SbomFixer.vue', () => {
       },
     })
     const wrapper = await mountFixer()
+    await wrapper.find(rule('licenses.add_proprietary')).setValue(true)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     const saved = saveFixOptionsMock.mock.calls[0][0] as SbomFixOptions
@@ -604,6 +609,7 @@ describe('SbomFixer.vue', () => {
       },
     })
     const wrapper = await mountFixer()
+    await wrapper.find(rule('licenses.filter_non_proprietary')).setValue(true)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     const saved = saveFixOptionsMock.mock.calls[0][0] as SbomFixOptions
@@ -625,6 +631,7 @@ describe('SbomFixer.vue', () => {
       },
     })
     const wrapper = await mountFixer()
+    await wrapper.find(rule('licenses.filter_non_proprietary')).setValue(true)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     const saved = saveFixOptionsMock.mock.calls[0][0] as SbomFixOptions
@@ -663,6 +670,8 @@ describe('SbomFixer.vue', () => {
     const rows = wrapper.findAll('[data-group="licenses"] [data-pattern-row]')
     expect(rows).toHaveLength(1)
     expect((rows[0].find('[data-pattern-field]').element as HTMLInputElement).value).toBe('')
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
+    expect(wrapper.find('.save-status').text()).toContain('Unsaved changes')
   })
 
   it('restores defaults without saving them', async () => {
@@ -677,6 +686,8 @@ describe('SbomFixer.vue', () => {
     expect((wrapper.find(rule('add_manufacturer')).element as HTMLInputElement).checked).toBe(true)
     expect((wrapper.find('.spec-version-input').element as HTMLInputElement).value).toBe('1.7')
     expect(saveFixOptionsMock).not.toHaveBeenCalled()
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(true)
+    expect(wrapper.find('.save-status').text()).not.toContain('Unsaved changes')
   })
 
   it('saves the current options and shows Saved', async () => {
@@ -695,14 +706,76 @@ describe('SbomFixer.vue', () => {
     expect(wrapper.find('.save-status').text()).toContain('Saved')
   })
 
+  it('keeps save disabled until saved options load', async () => {
+    let resolveOptions: (value: { options: SbomFixOptions }) => void = () => {}
+    getFixOptionsMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveOptions = resolve
+      }),
+    )
+    const wrapper = mountWithI18n(SbomFixer)
+    await wrapper.vm.$nextTick()
+
+    const saveButton = () => wrapper.find('.save-settings').element as HTMLButtonElement
+    expect(saveButton().disabled).toBe(true)
+
+    resolveOptions({ options: cloneOptions() })
+    await flushPromises()
+    expect(saveButton().disabled).toBe(true)
+  })
+
+  it('enables save and shows unsaved changes after an edit', async () => {
+    const wrapper = await mountFixer()
+    const saveButton = () => wrapper.find('.save-settings').element as HTMLButtonElement
+
+    expect(saveButton().disabled).toBe(true)
+    await wrapper.find(rule('reorder')).setValue(false)
+    await flushPromises()
+
+    expect(saveButton().disabled).toBe(false)
+    expect(wrapper.find('.save-status').text()).toContain('Unsaved changes')
+  })
+
+  it('disables save and shows Saved after a successful save', async () => {
+    const wrapper = await mountFixer()
+    await wrapper.find(rule('reorder')).setValue(false)
+    await wrapper.find('.save-settings').trigger('click')
+    await flushPromises()
+
+    const saveButton = wrapper.find('.save-settings').element as HTMLButtonElement
+    expect(saveButton.disabled).toBe(true)
+    expect(wrapper.find('.save-status').text()).toContain('Saved')
+  })
+
+  it('keeps unsaved status when options change during save', async () => {
+    let resolveSave: (value: { status: string }) => void = () => {}
+    saveFixOptionsMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSave = resolve
+      }),
+    )
+    const wrapper = await mountFixer()
+    await wrapper.find(rule('reorder')).setValue(false)
+    await wrapper.find('.save-settings').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find(rule('increment_version')).setValue(false)
+    resolveSave({ status: 'saved' })
+    await flushPromises()
+
+    expect(wrapper.find('.save-status').text()).toContain('Unsaved changes')
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('clears the Saved status when options change or a new file is selected', async () => {
     const wrapper = await mountFixer()
 
+    await wrapper.find(rule('reorder')).setValue(false)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     expect(wrapper.find('.save-status').text()).toContain('Saved')
 
-    await wrapper.find(rule('reorder')).setValue(false)
+    await wrapper.find(rule('reorder')).setValue(true)
     await flushPromises()
     expect(wrapper.find('.save-status').text()).not.toContain('Saved')
 
@@ -731,23 +804,27 @@ describe('SbomFixer.vue', () => {
     saveFixOptionsMock.mockRejectedValueOnce(new ApiError(500, 'options_save_failed'))
     const wrapper = await mountFixer()
 
+    await wrapper.find(rule('reorder')).setValue(false)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('.save-status').text()).toContain('Could not save fix options')
     expect(wrapper.find('.save-status').classes()).toContain('save-status-error')
     expect(wrapper.find('.error-msg').exists()).toBe(false)
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('shows a network save failure in save-status', async () => {
     saveFixOptionsMock.mockRejectedValueOnce(new Error('offline'))
     const wrapper = await mountFixer()
 
+    await wrapper.find(rule('reorder')).setValue(false)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('.save-status').text()).toContain('Network error')
     expect(wrapper.find('.error-msg').exists()).toBe(false)
+    expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('disables the spec version input when set_spec_version is off', async () => {
@@ -1420,6 +1497,7 @@ describe('SbomFixer.vue', () => {
       },
     })
     const wrapper = await mountFixer()
+    await wrapper.find(rule('components.add_provided_by')).setValue(false)
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     const saved = saveFixOptionsMock.mock.calls[0][0] as SbomFixOptions
@@ -1459,10 +1537,11 @@ describe('SbomFixer.vue', () => {
 
   it('clears the Saved status when a provided_by row changes', async () => {
     const wrapper = await mountFixer()
+    await wrapper.find('[data-provided-by-name]').setValue('Vendor SZI')
     await wrapper.find('.save-settings').trigger('click')
     await flushPromises()
     expect(wrapper.find('.save-status').text()).toContain('Saved')
-    await wrapper.find('[data-provided-by-name]').setValue('Vendor SZI')
+    await wrapper.find('[data-provided-by-name]').setValue('Vendor Other')
     await flushPromises()
     expect(wrapper.find('.save-status').text()).not.toContain('Saved')
   })

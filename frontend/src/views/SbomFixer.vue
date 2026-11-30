@@ -7,14 +7,26 @@
 
     <div class="options-panel">
       <div class="options-toolbar">
-        <button class="btn btn-primary save-settings" :disabled="saveStatus === 'saving'" @click="handleSave">
+        <button
+          class="btn btn-primary save-settings"
+          :disabled="!canSave"
+          @click="handleSave"
+        >
           {{ t('sbomFixer.saveSettings') }}
         </button>
         <span
-          :class="['save-status', { 'save-status-saved': saveStatus === 'saved', 'save-status-error': saveStatus === 'error' }]"
+          :class="[
+            'save-status',
+            {
+              'save-status-saved': saveStatus === 'saved' && !isDirty,
+              'save-status-error': saveStatus === 'error',
+            },
+          ]"
+          aria-live="polite"
         >
-          <template v-if="saveStatus === 'saved'">{{ t('sbomFixer.saved') }}</template>
-          <template v-else-if="saveStatus === 'error'">{{ saveError }}</template>
+          <template v-if="saveStatus === 'error'">{{ saveError }}</template>
+          <template v-else-if="isDirty">{{ t('sbomFixer.unsavedChanges') }}</template>
+          <template v-else-if="saveStatus === 'saved'">{{ t('sbomFixer.saved') }}</template>
         </span>
         <button class="btn reset-defaults" @click="restoreDefaults">{{ t('sbomFixer.resetDefaults') }}</button>
       </div>
@@ -429,7 +441,8 @@ const saveError = ref<string | null>(null)
 const statsOpen = ref(true)
 const issuesOpen = ref(false)
 const downloadIndent = ref(4)
-let changedWhileSaving = false
+const optionsLoaded = ref(false)
+const savedSnapshot = ref<string | null>(null)
 
 const fieldCatalog = ref<FieldCatalogResponse | null>(null)
 const catalogFailed = ref(false)
@@ -576,6 +589,21 @@ function withNormalizedPatterns(): SbomFixOptions {
   return next
 }
 
+function optionsSnapshot(): string {
+  return JSON.stringify(withNormalizedPatterns())
+}
+
+const isDirty = computed(
+  () =>
+    optionsLoaded.value &&
+    savedSnapshot.value !== null &&
+    optionsSnapshot() !== savedSnapshot.value,
+)
+
+const canSave = computed(
+  () => optionsLoaded.value && isDirty.value && saveStatus.value !== 'saving',
+)
+
 const openHelpId = ref<string | null>(null)
 
 function toggleHelp(id: string): void {
@@ -721,42 +749,20 @@ function downloadResult(): void {
   )
 }
 
-watch(
-  options,
-  () => {
-    if (saveStatus.value === 'saving') {
-      changedWhileSaving = true
-    } else {
-      saveStatus.value = 'idle'
-      saveError.value = null
-    }
-  },
-  { deep: true },
-)
+function resetSaveStatus(): void {
+  if (saveStatus.value !== 'saving') {
+    saveStatus.value = 'idle'
+    saveError.value = null
+  }
+}
 
-watch(
-  patternRows,
-  () => {
-    if (saveStatus.value === 'saving') {
-      changedWhileSaving = true
-    } else {
-      saveStatus.value = 'idle'
-      saveError.value = null
-    }
-  },
-  { deep: true },
-)
-
+watch(options, resetSaveStatus, { deep: true })
+watch(patternRows, resetSaveStatus, { deep: true })
 watch(
   providedByRows,
   (rows) => {
     options.components.provided_by_patterns = rows.map((row) => ({ ...row }))
-    if (saveStatus.value === 'saving') {
-      changedWhileSaving = true
-    } else {
-      saveStatus.value = 'idle'
-      saveError.value = null
-    }
+    resetSaveStatus()
   },
   { deep: true },
 )
@@ -781,12 +787,14 @@ function onFileSelected(file: File): void {
 }
 
 async function handleSave(): Promise<void> {
+  if (!canSave.value) return
+  const payload = withNormalizedPatterns()
   saveStatus.value = 'saving'
   saveError.value = null
-  changedWhileSaving = false
   try {
-    await saveFixOptions(withNormalizedPatterns())
-    saveStatus.value = changedWhileSaving ? 'idle' : 'saved'
+    await saveFixOptions(payload)
+    savedSnapshot.value = JSON.stringify(payload)
+    saveStatus.value = isDirty.value ? 'idle' : 'saved'
   } catch (e: unknown) {
     saveError.value = describeError(e)
     saveStatus.value = 'error'
@@ -839,6 +847,8 @@ onMounted(async () => {
   ])
   if (optionsResult.status === 'fulfilled') {
     applyOptions(optionsResult.value.options)
+    optionsLoaded.value = true
+    savedSnapshot.value = optionsSnapshot()
   } else {
     optionsWarning.value = true
   }
@@ -884,6 +894,12 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-body-bg);
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-card-border);
 }
 
 .save-status {

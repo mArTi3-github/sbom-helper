@@ -109,6 +109,7 @@
     "subtitle": "Upload a CycloneDX SBOM (JSON) and apply selected formal fixes",
     "saveSettings": "Save settings",
     "saved": "Saved",
+    "unsavedChanges": "Unsaved changes",
     "saveFailed": "Could not save settings",
     "loadFailed": "Could not load saved settings; built-in defaults are used.",
     "resetDefaults": "Restore defaults",
