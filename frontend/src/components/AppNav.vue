@@ -32,13 +32,22 @@ const routes = [
         {{ t(route.nameKey) }}
       </router-link>
     </div>
-    <router-link
-      to="/settings"
-      class="nav-link nav-link--settings"
-      active-class="nav-link--active"
-    >
-      {{ t('nav.settings') }}
-    </router-link>
+    <div class="nav-right">
+      <router-link
+        to="/logs"
+        class="nav-link"
+        active-class="nav-link--active"
+      >
+        {{ t('nav.logs') }}
+      </router-link>
+      <router-link
+        to="/settings"
+        class="nav-link nav-link--settings"
+        active-class="nav-link--active"
+      >
+        {{ t('nav.settings') }}
+      </router-link>
+    </div>
   </nav>
 </template>
 
@@ -88,8 +97,10 @@ const routes = [
   background: rgba(255, 255, 255, 0.06);
 }
 
-.nav-link--settings {
+.nav-right {
   margin-left: auto;
+  display: flex;
+  gap: 0.25rem;
 }
 
 .nav-logo-link {

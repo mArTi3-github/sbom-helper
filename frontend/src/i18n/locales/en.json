@@ -25,7 +25,8 @@
     "sbomFixer": "Fix SBOM",
     "imagesListConverter": "Generate Images List",
     "dbAdmin": "Manage Database",
-    "settings": "Settings"
+    "settings": "Settings",
+    "logs": "Logs"
   },
   "purlResolver": {
     "title": "Resolve PURL",
@@ -506,5 +507,49 @@
     "network_error": "Network error: could not reach the server.",
     "unexpected_error": "An unexpected error occurred.",
     "unknown_error": "An unknown error occurred"
+  },
+  "logs": {
+    "title": "Logs",
+    "subtitle": "Live application logs from the backend service",
+    "status": {
+      "connecting": "Connecting",
+      "live": "Live",
+      "reconnecting": "Reconnecting",
+      "closed": "Closed"
+    },
+    "pause": "Pause",
+    "resume": "Resume",
+    "paused": "Paused",
+    "autoscroll": "Autoscroll",
+    "autoscrollOff": "Autoscroll off",
+    "timezone": "Time zone",
+    "utc": "UTC",
+    "local": "Local",
+    "copy": "Copy",
+    "copied": "Copied",
+    "clear": "Clear",
+    "empty": "No log entries to show.",
+    "searchPlaceholder": "Search messages",
+    "jobIdPlaceholder": "Filter by job ID",
+    "logger": "Logger",
+    "allLoggers": "All loggers",
+    "level": "Minimum level",
+    "levelAbove": "{level} and above",
+    "levels": {
+      "DEBUG": "Debug",
+      "INFO": "Info",
+      "WARNING": "Warning",
+      "ERROR": "Error",
+      "CRITICAL": "Critical"
+    },
+    "newRecords": "New: {count}",
+    "jumpToLatest": "Jump to latest",
+    "reset": "The log buffer was reset.",
+    "dropped": "Dropped {count} events because the view could not keep up",
+    "clientDropped": "Dropped {count} old lines from the view",
+    "captureLevelHint": "Capture level: {level}. Change it in Settings to see more detail.",
+    "trace": "Trace",
+    "loadError": "Failed to load logs: {message}",
+    "historyNote": "History is kept only until the process restarts."
   }
 }

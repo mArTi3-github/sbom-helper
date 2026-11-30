@@ -39,6 +39,11 @@ const router = createRouter({
       component: () => import('../views/DatabaseAdmin.vue'),
     },
     {
+      path: '/logs',
+      name: 'logs',
+      component: () => import('../views/Logs.vue'),
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('../views/NotFound.vue'),

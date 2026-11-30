@@ -9,6 +9,7 @@ const sections = [
   { route: '/images-list-converter', ns: 'imagesListConverter' },
   { route: '/db-admin', ns: 'dbAdmin' },
   { route: '/settings', ns: 'settings' },
+  { route: '/logs', ns: 'logs' },
 ]
 </script>
 
