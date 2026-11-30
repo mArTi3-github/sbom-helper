@@ -179,7 +179,7 @@ Serve the Vue 3 SPA (home page).
 
 #### Response (200)
 
-Content-Type: `text/html`. Returns `index.html` from the built SPA (`frontend/dist/`). Vue Router handles client-side routing — all SPA routes (`/`, `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/db-admin`, `/settings`, `/images-list-converter`) return the same `index.html`; the router mounts the corresponding view component. API routes are registered before the SPA mount and take priority.
+Content-Type: `text/html`. Returns `index.html` from the built SPA (`frontend/dist/`). Vue Router handles client-side routing — all SPA routes (`/`, `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/db-admin`, `/settings`, `/images-list-converter`, `/logs`) return the same `index.html`; the router mounts the corresponding view component. API routes are registered before the SPA mount and take priority.
 
 ---
 
@@ -515,6 +515,14 @@ Response (200): `Content-Type: text/html`. Returns `index.html` (SPA fallback). 
 
 ---
 
+### `GET /logs`
+
+Serve the Logs web UI page (Vue SPA route).
+
+Response (200): `Content-Type: text/html`. Returns `index.html` (SPA fallback). Vue Router mounts `Logs.vue` with a live application log stream, minimum-level/logger/job-id filters, search, pause/resume, autoscroll, UTC/local time, clear, and copy.
+
+---
+
 ### `GET /api/v1/settings`
 
 Return current application settings.
@@ -660,6 +668,110 @@ Clear the in-memory URL validation cache, forcing re-validation on the next URL 
 ```json
 { "status": "ok" }
 ```
+
+---
+
+### `GET /api/v1/logs/history`
+
+Return a filtered snapshot of the in-process log buffer of the current process.
+
+#### Query Parameters
+
+- `limit`: integer 1–2000, default `200`; number of most recent matching entries returned.
+- `level`: optional minimum level `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. An entry at the selected level or above is included.
+- `logger`: optional case-insensitive substring of the shortened logger name.
+- `job_id`: optional case-insensitive substring of the job id.
+- `q`: optional case-insensitive substring searched in `message` and `exc_text`.
+
+Invalid `level` values and out-of-range `limit` values produce the standard FastAPI 422 validation response.
+
+#### Response (200)
+
+```json
+{
+  "session_id": "3f2a9c1d4b6e8f0a",
+  "pid": 1,
+  "started_at": "2026-11-30T09:57:30.000Z",
+  "buffer_size": 2000,
+  "oldest_seq": 1,
+  "latest_seq": 483,
+  "entries": [
+    {
+      "seq": 482,
+      "timestamp": "2026-11-30T09:57:32.123Z",
+      "level": "INFO",
+      "logger": "service",
+      "job_id": null,
+      "message": "Resolved 2 PURLs",
+      "exc_text": null,
+      "pid": 1
+    }
+  ]
+}
+```
+
+- `entries` are in chronological order and contain the newest `limit` records that match the filters; the list is empty when nothing matches.
+- `session_id` is a random hex identifier created with the buffer; `pid` is the process id.
+- `started_at` is the buffer creation time in UTC ISO-8601 with milliseconds and `Z`.
+- `buffer_size` is the buffer capacity (2000 entries), not the current entry count.
+- `oldest_seq` and `latest_seq` are the sequence bounds of the current buffer contents and are `null` when the buffer is empty.
+- `seq` starts at 1 and is continuous within a process; `levelno` is internal and is not serialized.
+
+#### Error Response (503) — log buffer unavailable
+
+Returned when the application lifespan has not initialized the buffer.
+
+```json
+{ "error": "logs_unavailable" }
+```
+
+---
+
+### `GET /api/v1/logs/stream`
+
+Stream log entries as Server-Sent Events.
+
+#### Query Parameters
+
+- `initial`: integer 0–2000, default `200`; number of buffered entries replayed when the request has no usable resume token. `initial=0` disables the backlog.
+- `after`: optional resume token in the form `<session_id>:<seq>`.
+
+The `Last-Event-ID` request header takes priority over `after`, and `EventSource` sends it automatically on reconnect. A missing or unparseable token is treated as no token.
+
+#### Response (200)
+
+`Content-Type: text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. If the buffer is not initialized, the endpoint returns `503 {"error": "logs_unavailable"}` as JSON instead of an event stream.
+
+Events:
+
+- `hello`: buffer metadata (`session_id`, `pid`, `started_at`, `buffer_size`, `oldest_seq`, `latest_seq`), always sent first.
+- `log`: one log entry with the same fields as in the history response; the SSE `id:` field is `<session_id>:<seq>`.
+- `reset`: history continuity is broken. Data contains `reason` (`buffer_overflow` or `new_session`) plus the current buffer metadata (`session_id`, `pid`, `started_at`, `buffer_size`, `oldest_seq`, `latest_seq`); sent before the replayed entries.
+- `dropped`: `{"count": N}` — how many events the slow subscriber lost. The subscriber queue holds 500 events and evicts the oldest on overflow.
+- `: keep-alive` comment every 15 seconds.
+
+The session prefix in the `id:` token prevents an old `Last-Event-ID` from being accepted as a continuation after a process restart.
+
+Resume rules:
+
+- No usable token: `hello`, the newest `initial` buffered entries, then live entries.
+- Token of the current session with `after` inside the buffer: `hello`, entries with `seq > after`, then live entries.
+- `after == oldest_seq - 1`: continuous; no `reset` is sent because the buffer starts immediately after the last known client record.
+- `after < oldest_seq - 1`: history gap; `hello`, `reset` with `reason: "buffer_overflow"`, the whole current buffer, then live entries.
+- `after >= latest_seq`: `hello`, then live entries without a backlog.
+- Token from another session: `hello`, `reset` with `reason: "new_session"`, the whole current buffer, then live entries. The client clears its timeline and deduplication state on a new `session_id` and on `reset`.
+- Empty buffer: `hello` with `oldest_seq = latest_seq = null`, then live entries; no `reset` is sent because nothing is missing.
+- Client disconnect or response cancellation unsubscribes the generator in `finally`.
+
+Lifecycle and scope:
+
+- The buffer and capture handler are created at FastAPI lifespan startup and removed at shutdown. Records emitted before the handler is installed (module import and the earliest lifespan steps) are not captured.
+- The buffer is in-process and bounded to 2000 entries; overflow drops the oldest entries while `seq` keeps increasing.
+- The service is expected to run as a single uvicorn process. Each process has its own buffer, so a multi-worker deployment would stream only the records of the worker that accepted the connection.
+- History does not survive a process restart: a new process starts a new `session_id` and an empty buffer. Persistent file history is out of scope.
+- Only records from the sbom-helper app process are captured; `db` and `searxng` keep their own logs and are not part of this API before session C.
+- There is no authentication, matching the rest of the internal API. `/api/v1/logs/*` must not be exposed outside the trusted network.
+- The logs endpoints and the `purl_resolver.routes.logs` logger are excluded from capture to avoid recursion and feedback storms.
 
 ---
 
@@ -979,6 +1091,7 @@ Standard FastAPI/Pydantic 422 response.
 | Job result not ready | 400 | `result_not_ready` |
 | Job result file missing | 404 | `result_file_not_found` |
 | Job already in terminal state (cancel) | 409 | `job_already_terminal` |
+| Log buffer unavailable (lifespan not initialized) | 503 | `logs_unavailable` |
 
 ## Breaking Change Checklist
 

@@ -2,11 +2,11 @@
 
 ## Description
 
-A Vue 3 SPA with a landing page and six tool pages: a PURL resolver page accepting one or more PURLs per request (with an optional source archive mode), an SBOM-updater page for enriching CycloneDX SBOM files, a Fix SBOM page for applying selectable normalization fixes to CycloneDX SBOM documents, a database administration page for managing the `resolved_purls` table, a settings page for application configuration, and an Images List Converter page for transforming CycloneDX SBOM files into machine-readable lists of Docker container images.
+A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accepting one or more PURLs per request (with an optional source archive mode), an SBOM-updater page for enriching CycloneDX SBOM files, a Fix SBOM page for applying selectable normalization fixes to CycloneDX SBOM documents, a database administration page for managing the `resolved_purls` table, a settings page for application configuration, an Images List Converter page for transforming CycloneDX SBOM files into machine-readable lists of Docker container images, and a Logs page showing the live application log stream.
 
 ## Key Files
 
-- `frontend/src/views/HomePage.vue` — landing page: hero section and tiles linking to the six tool pages
+- `frontend/src/views/HomePage.vue` — landing page: hero section and tiles linking to the seven tool pages
 - `frontend/src/views/PurlResolver.vue` — PURL resolver page: textarea input (one PURL per line, batch supported), optional source archive mode checkbox, resolve button, results table with per-PURL status, warnings, resolver metadata, and conditional source archive columns
 - `frontend/src/views/SbomUpdater.vue` — SBOM-updater page: file upload, options, ignore patterns editor, results summary and table
 - `frontend/src/views/SbomFixer.vue` — Fix SBOM page: file upload, fix options in four sections (basic fixes, `components[]` edits with a local three-column provided_by row editor and a PURL case mode selector, component license edits with an inline pattern editor, optional-fields whitelist) with master checkboxes on the first three, the optional-fields analysis card (analysis button, candidate table, two white lists), save/reset options, status card, statistics and issues spoilers, fixed-SBOM download
@@ -17,10 +17,14 @@ A Vue 3 SPA with a landing page and six tool pages: a PURL resolver page accepti
 - `frontend/src/views/DatabaseAdmin.vue` — database administration page: filterable/sortable table, inline editing, CSV import/export, bulk delete, collapsible backup/restore help
 - `frontend/src/views/Settings.vue` — settings page: URL validation, retry config, log level, JSON Format, APK resolver, deps.dev, ecosyste.ms, Libraries.io, LLM resolver, and Network & Performance cards (including source archive timeout and concurrency)
 - `frontend/src/views/ImagesListConverter.vue` — Images List Converter page: file upload, conversion status card, images table, download
+- `frontend/src/views/Logs.vue` — Logs page: live SSE stream, minimum-level/logger/job-id filters, full-text search, pause/resume, autoscroll, UTC/local time, clear, copy, traceback expansion, and connection/reset/dropped banners
+- `frontend/src/views/logsFilters.ts` — pure helpers for the Logs page: level ranking and minimum-level matching, client-side entry filtering, UTC/local time formatting, and copyable line formatting
+- `frontend/src/views/Logs.test.ts` — Vitest tests for the Logs page
+- `frontend/src/views/logsFilters.test.ts` — Vitest unit tests for the Logs filter and formatting helpers
 - `frontend/src/views/NotFound.vue` — 404 catch-all page
-- `frontend/src/router/index.ts` — Vue Router configuration (7 page routes + catch-all)
+- `frontend/src/router/index.ts` — Vue Router configuration (8 page routes + catch-all)
 - `frontend/src/App.vue` — Root component: layout shell with `AppNav` + `<router-view>`
-- `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages
+- `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages; Logs sits in the right-side utility group beside Settings
 - `frontend/src/components/FileUploadZone.vue` — Reusable drag-and-drop file upload zone
 - `frontend/src/components/ModalDialog.vue` — Reusable modal dialog
 - `frontend/src/components/RecentJobs.vue` — Background job status list with auto-polling
@@ -33,13 +37,14 @@ A Vue 3 SPA with a landing page and six tool pages: a PURL resolver page accepti
 - `frontend/src/api/sbom.ts` — SBOM enrichment + ignore patterns + SBOM fix API client (`fixSbom`, `getFixOptions`, `saveFixOptions`, `analyzeSbom`, `getFieldCatalog`)
 - `frontend/src/api/db.ts` — Database admin API client (list, update, delete, import, export)
 - `frontend/src/api/settings.ts` — Settings API client
+- `frontend/src/api/logs.ts` — Logs API client: `fetchLogHistory(params)` for the history endpoint and `openLogStream({initial, after, handlers})` wrapping `EventSource` with `hello`/`log`/`reset`/`dropped` handlers and a status callback
 - `frontend/src/i18n/index.ts` — vue-i18n configuration (Composition API mode, `legacy: false`)
 - `frontend/src/i18n/locales/en.json` — English UI strings (grouped by domain)
 - `frontend/src/i18n/locales/ru.json` — Russian UI strings (identical key structure)
 - `frontend/src/tests/i18n.ts` — `mountWithI18n` helper for test mounting with vue-i18n plugin
 - `frontend/src/api/jobs.ts` — Background job API client (create, poll, download, cancel, list)
 - `frontend/src/api/images.ts` — Images list conversion API client
-- `frontend/src/types/api.ts` — TypeScript interfaces mirroring backend response models; the SBOM fix types mirror `sbom/fixer.py` (`SbomFixOptions` and its nested option models, including `LicensesFixOptions` and `ProvidedByPatternItem`, mirror the Pydantic models; `add_patterns` reuses `IgnorePatternItem`; `SbomFixStat`/`SbomFixIssue` mirror the dataclasses) while `SbomFixResponse` mirrors the `routes/sbom_fix.py` response payload and `SbomFixOptionsResponse` mirrors the options endpoint payload; `OptionalFieldsFixOptions`, `OptionalFieldStatus`, `OptionalFieldInfo`, `FstecField`, and `FieldCatalogResponse` mirror the optional-fields catalog/analysis payloads
+- `frontend/src/types/api.ts` — TypeScript interfaces mirroring backend response models; the SBOM fix types mirror `sbom/fixer.py` (`SbomFixOptions` and its nested option models, including `LicensesFixOptions` and `ProvidedByPatternItem`, mirror the Pydantic models; `add_patterns` reuses `IgnorePatternItem`; `SbomFixStat`/`SbomFixIssue` mirror the dataclasses) while `SbomFixResponse` mirrors the `routes/sbom_fix.py` response payload and `SbomFixOptionsResponse` mirrors the options endpoint payload; `OptionalFieldsFixOptions`, `OptionalFieldStatus`, `OptionalFieldInfo`, `FstecField`, and `FieldCatalogResponse` mirror the optional-fields catalog/analysis payloads; `LogLevel`, `LogEntry`, `LogHistoryResponse`, `LogStreamHello`, and `LogResetEvent` mirror the log buffer and logs endpoints
 - `frontend/src/composables/useDownload.ts` — File download helper composable
 - `frontend/src/stores/useSettingsStore.ts` — Pinia store for application settings state (shared across views)
 - `frontend/src/stores/useDbAdminStore.ts` — Pinia store for database admin state (filtering, sorting, selection, pagination, page size, goToPage, changePageSize, resolver list via `resolvers` ref and `fetchResolvers()` action)
@@ -187,6 +192,42 @@ User                   Browser (Vue SPA)             API Layer
   |<----------------------|                           |
 ```
 
+### Logs
+
+```
+User                   Browser (Vue SPA)             API Layer
+  |                       |                           |
+  | Navigate to /logs     |                           |
+  |---------------------->|                           |
+  |                       | GET /logs                 |
+  |                       | (SPA fallback, index.html)|
+  |                       |-------------------------->|
+  |                       | 200 index.html            |
+  |                       |<--------------------------|
+  |                       | Vue Router mounts         |
+  |                       | Logs.vue                  |
+  |                       |                           |
+  |                       | GET /api/v1/logs/stream   |
+  |                       | ?initial=200              |
+  |                       |-------------------------->|
+  |                       | event: hello              |
+  |                       |<--------------------------|
+  |                       | event: log (backlog)      |
+  |                       |<--------------------------|
+  |                       | event: log (live)         |
+  |                       |<--------------------------|
+  | Edits filters,        |                           |
+  | pauses, clears, copies|                           |
+  |---------------------->| (client-side only,        |
+  |                       |  stream stays open)       |
+  |                       |                           |
+  |                       | event: reset / dropped    |
+  |                       |<--------------------------|
+  | Sees reset/dropped    |                           |
+  | banners and status    |                           |
+  |<----------------------|                           |
+```
+
 ## Invariants
 
 ### PURL Resolver Page
@@ -301,10 +342,28 @@ User                   Browser (Vue SPA)             API Layer
 - Download image list button triggers JSON file download (via `useDownload` composable); indent size comes from `store.jsonIndent` (settings-controlled); button label is translated via i18n
 - All states (empty, loading, success, error, network failure) have distinct visual representations
 
+### Logs Page
+
+- The page is available at `/logs`; the `nav.logs` link sits in the right-side utility group beside Settings, and the home tile follows the Settings tile.
+- On mount the page opens one `EventSource` to `/api/v1/logs/stream?initial=200` and closes it on unmount; the stream carries the initial backlog, so the page does not issue a separate history request.
+- The stream is live-only for the current process: the backend buffer holds 2000 entries in memory, history ends at a process restart, and the page starts a new empty session with a new `session_id`.
+- The page keeps up to 5000 records in a client-side buffer; when it overflows, the oldest lines are discarded and a banner reports the discarded count.
+- Minimum level, logger, job id, and search are applied on the client to the retained buffer. Changing them never reconnects or interrupts the SSE stream.
+- The minimum level defaults to `INFO`. Selecting `DEBUG` shows debug records only when `log_level=DEBUG`; otherwise the page shows the current capture level and a link to Settings, because capture does not lower the application log level.
+- The logger filter is an exact select built from the logger names present in the buffer plus an "All loggers" option; the job-id filter and search are case-insensitive substrings; search covers `message` and `exc_text`.
+- Pause freezes the display at the sequence number of the moment of pause while incoming records continue to accumulate; the counter shows how many new records arrived, and resume or "jump to latest" reveals them and clears the counter.
+- Autoscroll is enabled by default; scrolling up disables it, and the "jump to latest" button re-enables it and scrolls to the end.
+- Time is rendered in UTC by default and the UTC/local selector is persisted in `localStorage` under `logsTimezone`.
+- The client deduplicates by `seq`. On `reset` it clears the timeline and shows a reset banner; on `hello` with a different `session_id` it also clears the timeline, which prevents stale `Last-Event-ID` state after a restart.
+- The page shows connection status (`connecting`, `live`, `reconnecting`, `closed`), a `dropped` banner for events lost by a slow subscriber, and a separate banner for records discarded from the client buffer.
+- Clear empties the view and resets the reset/dropped banners; copy writes the visible lines, including tracebacks, to the clipboard; records with `exc_text` expose an expandable traceback.
+- The page uses no authentication, matching the internal API, and is intended for the trusted network.
+- The Logs page shows the `app` process only; `db` and `searxng` logs are absent until the cross-container log pipeline (session C). A multi-worker deployment would show only the worker that accepted the stream.
+
 ### Global
 
-- All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, DB Admin, Settings
-- The home page shows six tiles (one per tool page) linking to `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/images-list-converter`, `/db-admin`, and `/settings`
+- All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, DB Admin, and a right-side utility group with Logs followed by Settings; Logs is not part of the business sections
+- The home page shows seven tiles (one per tool page) linking to `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/images-list-converter`, `/db-admin`, `/settings`, and `/logs`
 - Vue Router uses `createWebHistory()` (HTML5 history mode, no hash)
 - Catch-all route (`/:pathMatch(.*)*`) renders `NotFound.vue` for unknown paths
 - SPA is served by FastAPI via `SPAStaticFiles` (custom `StaticFiles` subclass with fallback to `index.html` for client-side routing)
@@ -333,6 +392,9 @@ Frontend unit tests are written with **Vitest 4.1.9**, `@vue/test-utils 2.4.11`,
 - `frontend/src/views/SbomFixer.test.ts` — option loading and fallback warning, master/indeterminate checkboxes, select/clear all, license card (master and pattern editor add/remove/disable/gating), provided_by editor (Astra default row, load/add/remove, disabled while off, values kept on toggle, normalization and incomplete-row dropping, sent on save and fix, reset restores the Astra row), PURL case selector (default enabled with `sbom_checker`, radios disabled while the rule is off, selected mode saved and sent on fix, reset restores `sbom_checker`, help panel describes both modes), pattern normalization on save and fix, reset defaults, save/reset status, spec-version and manufacturer input gating, analysis flow (analyze, unchecked candidates, keep-list filtering), candidate select/clear all, `remove_fields` on fix, read-only FSTEC list, new-file reset, catalog-failure degradation, fix flow, statistics (including `field` rows) and issues spoilers, issue-label fallback, downloads (`jsonIndent` fallback to 4), `ApiError` and network errors.
 - `frontend/src/views/sbomFixerRules.test.ts` — 16-rule catalog (`BASE_RULES` 5 + `COMPONENTS_RULES` 8 + `LICENSES_RULES` 3, unique ids), base group starts with the merged `reorder` rule, removed rule ids absent, `components.lowercase_purl` present and positioned after the three leaf-removal rules, `components.add_provided_by` present and positioned after `fill_missing_gost_properties`, valid before/after JSON examples, labels and help texts present in both locales.
 - `frontend/src/views/ImagesListConverter.test.ts` — conversion flow, status cards (transformed / not transformed), JSON download.
+- `frontend/src/views/Logs.test.ts` — stream opening with `initial=200`, entry and traceback rendering, minimum-level/logger/job-id/search filtering, pause/resume without dropping entries, clear/copy, reset/new-session timeline clearing, connection and dropped banners, and the capture-level hint from settings.
+- `frontend/src/views/logsFilters.test.ts` — minimum-level ranking (INFO includes higher severities and excludes DEBUG), logger/job-id/search matching, UTC formatting, and copyable line formatting.
+- `frontend/src/api/logs.test.ts` — history query construction, stream event dispatch (`hello`, `log`, `reset`, `dropped`), status callbacks, and `close()`.
 - `frontend/src/views/DatabaseAdmin.test.ts` — filter, sort, select, inline edit (Enter/Escape/blur), single and bulk delete (confirm branches), CSV export, CSV import (upsert / skip_existing), backup/restore help card rendering, pagination (next page, page size), ApiError and network errors.
 - `frontend/src/composables/useDownload.test.ts` — `downloadJson` blob/anchor behaviour, `safeUrl` dangerous-protocol rejection (javascript, data, vbscript).
 - `frontend/src/components/RecentJobs.test.ts` — job status icons, polling, cancel/delete flow.

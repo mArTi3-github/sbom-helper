@@ -84,9 +84,21 @@ Routine traffic is kept out of the access log: `GET /health` (Docker healthcheck
 
 `log_level` is changed in the Settings UI and takes effect immediately without a restart. The stored Settings `log_level` overrides uvicorn's `--log-level` when the application starts.
 
-The `RedactingFilter` is handler-scoped: the stdout handler attaches it, and any additional in-process consumer handler (such as the planned web Logs UI capture handler) must attach it too. The raw `exc_info` stays on the record, so such consumers must render exceptions via `exc_text` or the configured formatter rather than the raw exception object.
+The `RedactingFilter` is handler-scoped: the stdout handler attaches it, and the web Logs capture handler attaches it too. Any additional in-process consumer handler must also attach it. The raw `exc_info` stays on the record, so consumers must render exceptions via `exc_text` or the configured formatter rather than the raw exception object.
 
 The `db` and `searxng` services keep their own line formats. PostgreSQL is configured for UTC timestamps, an informative `log_line_prefix`, and `log_min_messages=warning`; SearXNG disables the rate limiter and deactivates noisy engines (`ahmia`, `torch`). Full cross-container format unification is a future log pipeline and is not implemented.
+
+#### Web log viewer (`/logs`)
+
+Open the **Logs** section on the right side of the navigation bar, next to Settings, or go to `/logs` to follow the live log stream of the current run.
+
+- The page streams records from the running `app` process over SSE and starts with the last 200 buffered entries. The buffer holds up to 2000 entries in memory only: history is lost when the process restarts, and the page then starts a fresh session.
+- Filters by minimum level, logger, and job ID plus full-text search over messages and tracebacks are applied in the browser, so they never interrupt the stream. Pause/resume, autoscroll, clear, and copy work on the visible view; time is shown in UTC by default with a local-time toggle.
+- `EventSource` reconnects automatically using `Last-Event-ID`. If the retained history no longer covers the reconnect point, the page shows a history-reset banner instead of presenting a gap as a continuous stream.
+- The minimum level is `INFO` by default. Select `DEBUG` only after setting `log_level=DEBUG` in Settings: capture does not lower the application's logging level, so debug records are absent at `INFO`.
+- The viewer covers the `app` service only. The `db` and `searxng` containers keep their own log formats and join the web UI only after the cross-container log pipeline (session C).
+- The buffer is per process. The service runs a single uvicorn process; a multi-worker deployment would show only the worker that accepted the stream.
+- `/api/v1/logs/*` has no authentication, like the rest of the internal API; keep it inside the trusted network.
 
 ### Updating
 
@@ -261,7 +273,6 @@ The `searxng` service is not exposed outside the compose network and has no publ
 - SBOM-based import of PURL → repository mappings into the local DB
 - Alternative repository URLs storage (fallbacks when the primary URL becomes invalid)
 - Configurable caching of failed resolution/validation attempts
-- Structured debug logging with a dedicated UI section
 - Version information display in the web UI
 
 ## Dev Stand Deployment

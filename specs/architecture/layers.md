@@ -26,6 +26,7 @@
 |  |  GET /db-admin             |                   |
 |  |  GET /images-list-converter |
 |  |  GET /settings             |                   |
+|  |  GET /logs                 |                   |
 |  |  GET /api/v1/db/purls      |                   |
 |  |  GET /api/v1/db/resolvers  |                   |
 |  |  PATCH /api/v1/db/purls/   |                   |
@@ -34,6 +35,8 @@
 |  |  POST /api/v1/db/export    |                   |
 |  |  GET /api/v1/settings      |                   |
 |  |  PATCH /api/v1/settings    |                   |
+|  |  GET /api/v1/logs/history  |                   |
+|  |  GET /api/v1/logs/stream   |                   |
 |  |  POST /api/v1/sbom/fix     |                   |
 |  |  GET /api/v1/sbom/fix/     |                   |
 |  |        options             |                   |
@@ -254,8 +257,9 @@
 
 ## Import Rules
 
-- **API Layer** (`router.py` includes sub-routers from `routes/resolve.py`, `routes/db_admin.py`, `routes/settings.py`, `routes/images_list.py`, `routes/ignore_patterns.py`, `routes/jobs.py`, `routes/sbom_fix.py`)
+- **API Layer** (`router.py` includes sub-routers from `routes/resolve.py`, `routes/db_admin.py`, `routes/settings.py`, `routes/images_list.py`, `routes/ignore_patterns.py`, `routes/jobs.py`, `routes/sbom_fix.py`, `routes/logs.py`)
 - **API Layer (routes/)** accesses **Service Layer** and **SBOM Enrichment Pipeline** through `request.app.state` — but not vice versa
+- **API Layer (routes/logs.py)** reads the **Log Buffer** through `request.app.state.log_buffer` and imports only the Log Buffer encoding helpers; it does not import Storage or Resolver. **Log Buffer** (`log_buffer.py`) imports **Logging Layer** (`logging_config.py`) for `NoiseFilter`, `RedactingFilter`, `access_request_target`, `current_job_id`, and `redact_text`.
 - **API Layer (routes/)** imports **csv_io** module for CSV parsing/rendering
 - **API Layer (routes/settings.py)** imports **Config Layer** (settings) and **Resolver Layer** for `_rebuild_resolvers()` helper (uses `resolver.factory.build_resolvers()` to reconstruct resolver list on settings change)
 - **API Layer (routes/)** imports **SBOM Module** (`sbom/images_list_converter.py`) for the images list conversion endpoint
@@ -281,7 +285,7 @@
 ## Layer Responsibilities
 
 ### API Layer (`routes/`)
-- Define HTTP endpoints (routes, methods, status codes) — split across `routes/resolve.py`, `routes/db_admin.py`, `routes/settings.py`, `routes/images_list.py`, `routes/ignore_patterns.py`, `routes/jobs.py`, `routes/sbom_fix.py`
+- Define HTTP endpoints (routes, methods, status codes) — split across `routes/resolve.py`, `routes/db_admin.py`, `routes/settings.py`, `routes/images_list.py`, `routes/ignore_patterns.py`, `routes/jobs.py`, `routes/sbom_fix.py`, `routes/logs.py`
 - Validate request input via Pydantic schemas
 - Delegate single PURL resolution to Service Layer (`service.resolve_purl()`)
 - Enrich batch rows with source archive links via `request.app.state.source_archive_service.enrich_many()` when `find_source_archive=true`; map results by row index and never fail the request on archive lookup errors
@@ -293,6 +297,7 @@
 - Delegate SBOM fixing to `fix_sbom()` (`sbom/fixer.py`) in `routes/sbom_fix.py` — validates JSON and SBOM format, parses/validates options and `remove_fields`, returns `changed`/`fixed_sbom`/`stats`/`issues`; loads and saves default options via `request.app.state.sbom_fix_options_store`
 - Serve the optional-fields catalog and analysis: `GET /api/v1/sbom/fix/field-catalog` returns `FSTEC_FIELDS` + `DEFAULT_KEEP_FIELDS`; `POST /api/v1/sbom/fix/analyze` reuses the shared `_load_sbom` validation and returns `analyze_fields(data)`; both live in `routes/sbom_fix.py`
 - Manage application settings via Settings Store (`GET/PATCH /api/v1/settings`); validates libraries.io API key via async `validate_librariesio_key()`; rebuilds resolver list on settings change via `_rebuild_resolvers()` using `resolver.factory.build_resolvers()`; clear validation cache via `POST /api/v1/settings/clear-validation-cache`
+- Serve the web log viewer from `routes/logs.py`: `GET /api/v1/logs/history` returns a filtered buffer snapshot; `GET /api/v1/logs/stream` encodes the buffer as SSE (`hello`, `log`, `reset`, `dropped`, keep-alive); both read `request.app.state.log_buffer` and return `503 logs_unavailable` when it is missing
 - Handle error responses from Service Layer and Pipeline
 - Serve the Vue 3 SPA via `SPAStaticFiles` mounted at `/` in `main.py` (after all API routes); `SPAStaticFiles` falls back to `index.html` for any unmatched path, enabling Vue Router client-side routing
 
@@ -433,16 +438,25 @@
 - `UrlValidationResult` enum — `VALID`, `INVALID`, `NETWORK_ERROR`, `RATE_LIMITED`
 - `UrlValidationOutput` dataclass — `result: UrlValidationResult`, `final_url: str | None = None`; `final_url` is `str(resp.url)` after redirects, `None` when HEAD did not execute (scheme error, cooldown, connectivity failure, HEAD exception)
 
+### Log Buffer (`log_buffer.py`)
+- `LogBuffer(maxlen=2000)` stores `LogEntry` records under a `threading.Lock`, assigns a monotonic `seq` starting at 1, and creates a random per-process `session_id`; `history()` filters by minimum level, `logger`/`job_id` substrings, and full-text `q`
+- `LogCaptureFilter` drops records from `purl_resolver.routes.logs` and `purl_resolver.log_buffer`, and `uvicorn.access` records whose request path starts with `/api/v1/logs`
+- `install_capture_handler(buffer)` idempotently replaces the handler marked `_sbom_log_capture`, creates a `DEBUG`-level `LogCaptureHandler`, attaches `NoiseFilter`, `LogCaptureFilter`, and `RedactingFilter` in that order, and inserts it at root position `0` (before the stdout handler); `remove_capture_handler()` detaches it
+- Capture ordering runs the handler before stdout so `LogCaptureFilter` can inspect raw access-log args; `RedactingFilter` then redacts the record before the capture handler stores it and before the stdout handler renders it. `LogCaptureHandler` stores `record.getMessage()` and `record.exc_text` only, never the raw exception object
+- `subscribe(after, initial)` atomically snapshots the backlog and registers a subscriber with an `asyncio.Queue(maxsize=500)`; a full queue evicts the oldest event and increments `dropped`; `unsubscribe()` detaches the subscriber; publication crosses threads through `loop.call_soon_threadsafe()`
+- `format_sse_event()` and `format_log_event_id()` produce the `event:`, `id:` (`<session_id>:<seq>`), and `data:` frames consumed by `routes/logs.py`
+- The buffer is in-process only: no file history, retention, or cross-container capture
+
 ### Web UI Layer (`frontend/`)
 - Vue 3 SPA built with Vite + TypeScript, source in `frontend/src/`
-- **Views** (`src/views/`): `HomePage.vue`, `PurlResolver.vue`, `SbomUpdater.vue`, `SbomFixer.vue`, `DatabaseAdmin.vue`, `Settings.vue`, `ImagesListConverter.vue`, `NotFound.vue`
+- **Views** (`src/views/`): `HomePage.vue`, `PurlResolver.vue`, `SbomUpdater.vue`, `SbomFixer.vue`, `DatabaseAdmin.vue`, `Settings.vue`, `ImagesListConverter.vue`, `Logs.vue`, `NotFound.vue`; `logsFilters.ts` provides the Logs page's pure level-ranking, filtering, and time/line-formatting helpers
 - **Components** (`src/components/`): `AppNav.vue` (navigation bar), `FileUploadZone.vue` (drag-and-drop upload), `ModalDialog.vue` (reusable modal)
 - **Composables** (`src/composables/`): `useDownload.ts` (file download helper)
 - **Stores** (`src/stores/`): `useSettingsStore.ts` (Pinia store for settings), `useDbAdminStore.ts` (Pinia store for database admin state — includes pagination logic via `goToPage`, `changePageSize`, `totalPages`)
 - **i18n** (`src/i18n/`): `index.ts` (vue-i18n configuration with `legacy: false`), `locales/en.json` (English), `locales/ru.json` (Russian); `@intlify/unplugin-vue-i18n` Vite plugin for compile-time message compilation
-- **API client** (`src/api/`): typed fetch wrappers per domain — `client.ts` (base `request<T>()` + `ApiError`), `purl.ts`, `sbom.ts` (enrichment, ignore patterns, SBOM fix), `db.ts`, `settings.ts`, `images.ts`
-- **Types** (`src/types/api.ts`): TypeScript interfaces mirroring backend response models. The SBOM fix option/stat/issue types mirror `sbom/fixer.py` (`SbomFixOptions` and nested models mirror the Pydantic option models; `SbomFixStat`/`SbomFixIssue` mirror the dataclasses); `SbomFixResponse` and `SbomFixOptionsResponse` mirror the `routes/sbom_fix.py` response payloads
-- **Router** (`src/router/index.ts`): Vue Router with `createWebHistory()`, 7 page routes + catch-all `/:pathMatch(.*)*` → `NotFound.vue`
+- **API client** (`src/api/`): typed fetch wrappers per domain — `client.ts` (base `request<T>()` + `ApiError`), `purl.ts`, `sbom.ts` (enrichment, ignore patterns, SBOM fix), `db.ts`, `settings.ts`, `images.ts`, `logs.ts` (history fetch + `EventSource` wrapper)
+- **Types** (`src/types/api.ts`): TypeScript interfaces mirroring backend response models. The SBOM fix option/stat/issue types mirror `sbom/fixer.py` (`SbomFixOptions` and nested models mirror the Pydantic option models; `SbomFixStat`/`SbomFixIssue` mirror the dataclasses); `SbomFixResponse` and `SbomFixOptionsResponse` mirror the `routes/sbom_fix.py` response payloads; `LogLevel`, `LogEntry`, `LogHistoryResponse`, `LogStreamHello`, and `LogResetEvent` mirror `log_buffer.py` and `routes/logs.py`
+- **Router** (`src/router/index.ts`): Vue Router with `createWebHistory()`, 8 page routes + catch-all `/:pathMatch(.*)*` → `NotFound.vue`
 - FastAPI serves the built SPA via `SPAStaticFiles` (custom `StaticFiles` subclass) mounted at `/` in `main.py`; `SPAStaticFiles` falls back to `index.html` for unmatched paths, enabling client-side routing
 - Each `.vue` component uses `<style scoped>` for CSS isolation; global CSS variables in `src/assets/main.css`
 - No CSS framework — design system uses CSS custom properties
@@ -472,18 +486,28 @@
 - `RedactingFilter` is format-first: when `record.args` is present it renders `record.getMessage()`, redacts the resulting text, stores it in `record.msg`, and clears `record.args` (so tuple/list/dict/exception-object args cannot leak); otherwise it redacts `str(record.msg)`. It also redacts an existing `record.exc_text`, populates a redacted `exc_text` from `exc_info` when none exists, and redacts `stack_info`. `RedactingFormatter.format()` re-applies `redact_text()` to the fully formatted line as a safety net.
 - `redact_text(text)` masks secret key/value pairs (including JSON forms and prefixed names such as `llm_resolver_api_key`), `Authorization` values, `Bearer` tokens, and URL userinfo (with or without a username); `redact_url(url)` strips credentials from a URL or DSN while preserving scheme, host (including IPv6 brackets), port, path, query, and fragment.
 - `job_context(job_id)` / `current_job_id()` expose a `ContextVar`; `ContextFilter` derives `job_part` (`[job=<id>]`) from `record.job_id` or the context, and `logger_short` by stripping the `purl_resolver.` prefix.
-- `NoiseFilter` drops `uvicorn.access` records for `GET /health`, `GET` paths under `/assets/`, `/logo_`, `/favicon*`, or `/apple-touch-icon*`, and `GET /icons.svg`, but always keeps records whose status is `>= 400` (and non-GET requests).
+- `NoiseFilter` drops `uvicorn.access` records for `GET /health`, `GET` paths under `/assets/`, `/logo_`, `/favicon*`, or `/apple-touch-icon*`, and `GET /icons.svg`, but always keeps records whose status is `>= 400` (and non-GET requests). It resolves the request target through `access_request_target(record)`, which reads `record.args` first and then parses the rendered `<METHOD> <PATH> HTTP/... <STATUS>` text in `record.msg`, so stdout suppression still works after `RedactingFilter` has cleared the args on the capture handler.
 
 ### Format and Call Sites
 - The line format invariant is `%(asctime)s  %(levelname)-8s  %(logger_short)s%(job_part)s  %(message)s`; `formatTime` renders UTC with milliseconds and a `Z` suffix.
 - `main.py` calls `configure_logging(logging.INFO)` at module import as the bootstrap, then `configure_logging(app_settings.log_level_as_int())` in the FastAPI lifespan with the stored `log_level`.
 - `PATCH /api/v1/settings` calls `_reconfigure_logging()` in `routes/settings.py`, which reloads `AppSettings` and calls `configure_logging()` with the new level; no restart is required.
 
+### Web Log Capture
+- The FastAPI `lifespan` creates `app.state.log_buffer = LogBuffer()` and installs the capture handler with `install_capture_handler()`; the `finally` block removes it with `remove_capture_handler()`. Records emitted before installation (module import and the earliest lifespan steps) are not captured.
+- The capture handler sits at root position `0`, before the stdout handler, and runs with level `DEBUG`. Filters run in the order `NoiseFilter`, `LogCaptureFilter`, `RedactingFilter`.
+- `LogCaptureFilter` excludes the `purl_resolver.routes.logs` and `purl_resolver.log_buffer` loggers and `uvicorn.access` records whose request path starts with `/api/v1/logs`, so the viewer traffic does not capture itself.
+- `RedactingFilter` runs before the capture handler stores a record, so the buffer and the web UI receive only redacted text. Capture uses `record.getMessage()` and `record.exc_text`; the raw `exc_info` remains on the record and never enters the buffer.
+- `configure_logging()` replaces only its marked stdout handler, so the capture handler survives `log_level` changes and is not duplicated; repeated `install_capture_handler()` calls also replace the previous marked handler.
+- The buffer is per process and bounded to 2000 entries. The service is expected to run as a single uvicorn process; a multi-worker deployment would show only the worker that accepted the SSE connection.
+- History lives in memory for the current process only: a restart starts a new `session_id` with an empty buffer, and there is no file history or retention.
+- The `db` and `searxng` containers are outside this capture path. Their logs join the UI only after the cross-container log pipeline (session C).
+
 ### Redaction Policy
 - Every stdout record passes through the record-level `RedactingFilter`; the formatter redaction is the second line of defense for text assembled after filtering.
-- The filter is handler-scoped, not logger-scoped: `RedactingFilter` must be attached to every in-process consumer handler. The stdout handler does; a future web Logs UI capture handler must attach it too, otherwise that handler sees the unredacted record.
+- The filter is handler-scoped, not logger-scoped: `RedactingFilter` must be attached to every in-process consumer handler. The stdout handler and the web Logs capture handler both attach it; any additional consumer handler must attach it too, otherwise that handler sees the unredacted record.
 - The corrupt-`settings.json` warning in `settings_store.py` logs only the file path and never includes exception text.
-- `record.exc_info` remains on the record even after `exc_text` is redacted. In-process consumers (such as the planned web Logs UI) render exceptions via `record.exc_text` or the configured formatter, never from the raw exception object.
+- `record.exc_info` remains on the record even after `exc_text` is redacted. In-process consumers (including the web Logs capture handler) render exceptions via `record.exc_text` or the configured formatter, never from the raw exception object.
 
 ### Level Policy
 - Per-item resolver successes, cache hits, and expected probe failures are logged at `DEBUG`.
@@ -491,7 +515,7 @@
 
 ### `db` and `searxng`
 - These containers use native configuration only: PostgreSQL sets `log_timezone=UTC`, `log_line_prefix=%m [%p] %q%u@%d `, and `log_min_messages=warning` in `docker-compose.yml`; SearXNG disables the limiter, sets `contact_url`, and deactivates the `ahmia` and `torch` engines in `searxng/settings.yml`, with bot detection tuned in `searxng/limiter.toml`.
-- Their stdout format stays owned by each upstream image and is not unified with the sbom-helper line format. Cross-container format unification (a log pipeline) and the web Logs UI are future work.
+- Their stdout format stays owned by each upstream image and is not unified with the sbom-helper line format. The web Logs UI captures only the app process; cross-container format unification and the inclusion of `db`/`searxng` logs remain future work (session C).
 
 ## Anti-Patterns
 
