@@ -107,6 +107,15 @@ Open the **Logs** section on the right side of the navigation bar, next to Setti
 ./scripts/update.sh -v      # verbose mode
 ```
 
+The script fixes `searxng/` ownership if the container left it unwritable, then
+fetches `origin/main`. A clean tree is fast-forwarded; if a previous update was
+interrupted and left files that the incoming commit also adds, the worktree is
+reset to the target; tracked local changes are stashed and are **not** restored
+automatically. If the update changes `scripts/update.sh`, the new version is
+syntax-checked and re-executed. A failed build or health check rolls back to the
+previous app image with `docker compose up -d --no-build`, so rollback does not
+rebuild from the worktree.
+
 ### Database backup and restore
 
 Full backups of the `resolved_purls` (PURL → repository URL mappings) and `purl_source_archives` (source archive link cache) tables are created and restored on the host. A backup set is two files that share one timestamp:
