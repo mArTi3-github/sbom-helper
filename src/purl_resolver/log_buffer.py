@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import os
 import threading
@@ -17,6 +19,7 @@ from .logging_config import (
 )
 
 DEFAULT_BUFFER_SIZE = 2000
+SUBSCRIBER_QUEUE_SIZE = 500
 LEVEL_NO = {
     "DEBUG": logging.DEBUG,
     "INFO": logging.INFO,
@@ -51,6 +54,43 @@ class LogEntry:
         }
 
 
+@dataclass(eq=False)
+class LogSubscription:
+    queue: asyncio.Queue[LogEntry]
+    backlog: list[LogEntry]
+    gap_reason: str | None
+    last_seq: int
+    dropped: int = 0
+    closed: bool = False
+
+
+def format_log_event_id(session_id: str, seq: int) -> str:
+    return f"{session_id}:{seq}"
+
+
+def parse_log_event_id(token: str | None) -> tuple[str, int] | None:
+    if not token or ":" not in token:
+        return None
+    session_id, raw_seq = token.rsplit(":", 1)
+    if not session_id:
+        return None
+    try:
+        seq = int(raw_seq)
+    except ValueError:
+        return None
+    return (session_id, seq) if seq >= 0 else None
+
+
+def format_sse_event(event: str, data: dict[str, object], event_id: str | None = None) -> str:
+    lines = []
+    if event_id is not None:
+        lines.append(f"id: {event_id}")
+    lines.append(f"event: {event}")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    lines.append(f"data: {payload}")
+    return "\n".join(lines) + "\n\n"
+
+
 def _timestamp(created: float) -> str:
     ts = datetime.fromtimestamp(created, tz=timezone.utc)
     return ts.isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -69,6 +109,8 @@ class LogBuffer:
         self._entries: deque[LogEntry] = deque(maxlen=maxlen)
         self._lock = threading.Lock()
         self._next_seq = 0
+        self._subscribers: set[LogSubscription] = set()
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def append(self, record: logging.LogRecord) -> LogEntry:
         with self._lock:
@@ -85,7 +127,15 @@ class LogBuffer:
                 pid=self.pid,
             )
             self._entries.append(entry)
-            return entry
+            subscribers = list(self._subscribers)
+            loop = self._loop
+        if loop is not None and not loop.is_closed():
+            for sub in subscribers:
+                try:
+                    loop.call_soon_threadsafe(self._fanout, sub, entry)
+                except RuntimeError:
+                    continue
+        return entry
 
     def history(
         self,
@@ -127,6 +177,63 @@ class LogBuffer:
             "oldest_seq": entries[0].seq if entries else None,
             "latest_seq": entries[-1].seq if entries else None,
         }
+
+    def subscribe(self, after: str | None = None, initial: int = 200) -> LogSubscription:
+        parsed = parse_log_event_id(after)
+        with self._lock:
+            entries = list(self._entries)
+            if parsed is not None and parsed[0] != self.session_id:
+                gap_reason: str | None = "new_session"
+                backlog = entries
+            elif parsed is None:
+                gap_reason = None
+                backlog = entries[-initial:] if initial > 0 else []
+            else:
+                after_seq = parsed[1]
+                if not entries:
+                    gap_reason = None
+                    backlog = []
+                elif after_seq < entries[0].seq - 1:
+                    gap_reason = "buffer_overflow"
+                    backlog = entries
+                else:
+                    gap_reason = None
+                    backlog = [e for e in entries if e.seq > after_seq]
+            if backlog:
+                last_seq = backlog[-1].seq
+            elif entries:
+                last_seq = entries[-1].seq
+            else:
+                last_seq = 0
+            subscription = LogSubscription(
+                queue=asyncio.Queue(maxsize=SUBSCRIBER_QUEUE_SIZE),
+                backlog=backlog,
+                gap_reason=gap_reason,
+                last_seq=last_seq,
+            )
+            self._subscribers.add(subscription)
+            self._loop = asyncio.get_running_loop()
+        return subscription
+
+    def unsubscribe(self, subscription: LogSubscription) -> None:
+        subscription.closed = True
+        with self._lock:
+            self._subscribers.discard(subscription)
+
+    def _fanout(self, sub: LogSubscription, entry: LogEntry) -> None:
+        if sub.closed or entry.seq <= sub.last_seq:
+            return
+        while True:
+            try:
+                sub.queue.put_nowait(entry)
+                break
+            except asyncio.QueueFull:
+                try:
+                    sub.queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+                sub.dropped += 1
+        sub.last_seq = entry.seq
 
 
 _CAPTURE_MARKER = "_sbom_log_capture"

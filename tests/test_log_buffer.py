@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import sys
+import threading
 
 import pytest
 
@@ -10,7 +12,10 @@ from purl_resolver.log_buffer import (
     LogBuffer,
     LogCaptureFilter,
     LogCaptureHandler,
+    format_log_event_id,
+    format_sse_event,
     install_capture_handler,
+    parse_log_event_id,
     remove_capture_handler,
 )
 from purl_resolver.logging_config import RedactingFilter, job_context
@@ -210,3 +215,149 @@ def test_capture_does_not_break_stdout_noise_filter(
         assert buffer.history() == []
     finally:
         remove_capture_handler(handler)
+
+
+def test_parse_and_format_event_id() -> None:
+    token = format_log_event_id("abc", 42)
+    assert token == "abc:42"
+    assert parse_log_event_id(token) == ("abc", 42)
+    assert parse_log_event_id(None) is None
+    assert parse_log_event_id("broken") is None
+    assert parse_log_event_id(":5") is None
+    assert parse_log_event_id("abc:-1") is None
+    assert parse_log_event_id("a:b:7") == ("a:b", 7)
+
+
+def test_format_sse_event_is_single_data_line() -> None:
+    out = format_sse_event("log", {"message": "a\nb"}, "s:1")
+    assert out.startswith("id: s:1\nevent: log\ndata: ")
+    assert out.endswith("\n\n")
+    assert out.count("data: ") == 1
+
+
+def test_format_sse_event_without_id() -> None:
+    out = format_sse_event("snapshot", {"a": 1})
+    assert out.startswith("event: snapshot\ndata: ")
+    assert "id: " not in out
+
+
+@pytest.mark.asyncio
+async def test_malformed_token_uses_initial_backlog() -> None:
+    buffer = LogBuffer()
+    for i in range(5):
+        buffer.append(_record(f"m{i}"))
+    sub = buffer.subscribe("broken", initial=2)
+    try:
+        assert sub.gap_reason is None
+        assert [e.message for e in sub.backlog] == ["m3", "m4"]
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_token_at_latest_yields_live_only() -> None:
+    buffer = LogBuffer()
+    for i in range(3):
+        buffer.append(_record(f"m{i}"))
+    sub = buffer.subscribe(format_log_event_id(buffer.session_id, 3), initial=10)
+    try:
+        assert sub.gap_reason is None
+        assert sub.backlog == []
+        buffer.append(_record("m3"))
+        await asyncio.sleep(0)
+        assert (await asyncio.wait_for(sub.queue.get(), 1)).message == "m3"
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_token_on_empty_buffer_yields_live_only() -> None:
+    buffer = LogBuffer()
+    sub = buffer.subscribe(format_log_event_id(buffer.session_id, 0), initial=10)
+    try:
+        assert sub.gap_reason is None
+        assert sub.backlog == []
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_unsubscribe_stops_delivery() -> None:
+    buffer = LogBuffer()
+    sub = buffer.subscribe(None, initial=0)
+    buffer.unsubscribe(sub)
+    buffer.append(_record("after"))
+    await asyncio.sleep(0)
+    assert sub.closed is True
+    assert sub.queue.empty()
+
+
+@pytest.mark.asyncio
+async def test_subscribe_returns_backlog_and_live() -> None:
+    buffer = LogBuffer()
+    buffer.append(_record("old"))
+    sub = buffer.subscribe(None, initial=10)
+    try:
+        assert [e.message for e in sub.backlog] == ["old"]
+        buffer.append(_record("new"))
+        await asyncio.sleep(0)
+        assert (await asyncio.wait_for(sub.queue.get(), 1)).message == "new"
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_subscribe_gap_boundaries() -> None:
+    buffer = LogBuffer(maxlen=3)
+    for i in range(5):
+        buffer.append(_record(f"m{i}"))
+    contiguous = buffer.subscribe(format_log_event_id(buffer.session_id, 2), initial=0)
+    assert contiguous.gap_reason is None
+    assert [e.seq for e in contiguous.backlog] == [3, 4, 5]
+    buffer.unsubscribe(contiguous)
+
+    gap = buffer.subscribe(format_log_event_id(buffer.session_id, 1), initial=0)
+    assert gap.gap_reason == "buffer_overflow"
+    assert [e.seq for e in gap.backlog] == [3, 4, 5]
+    buffer.unsubscribe(gap)
+
+
+@pytest.mark.asyncio
+async def test_foreign_session_token_forces_reset() -> None:
+    buffer = LogBuffer()
+    buffer.append(_record("x"))
+    sub = buffer.subscribe(format_log_event_id("other", 1), initial=0)
+    try:
+        assert sub.gap_reason == "new_session"
+        assert [e.message for e in sub.backlog] == ["x"]
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_subscribe_slow_consumer_drops_oldest() -> None:
+    buffer = LogBuffer()
+    sub = buffer.subscribe(None, initial=0)
+    try:
+        for i in range(510):
+            buffer.append(_record(f"m{i}"))
+        await asyncio.sleep(0.05)
+        assert sub.queue.qsize() == 500
+        assert sub.dropped >= 10
+    finally:
+        buffer.unsubscribe(sub)
+
+
+def test_append_from_thread_publishes() -> None:
+    async def scenario() -> None:
+        buffer = LogBuffer()
+        sub = buffer.subscribe(None, initial=0)
+        try:
+            thread = threading.Thread(target=buffer.append, args=(_record("threaded"),))
+            thread.start()
+            thread.join()
+            assert (await asyncio.wait_for(sub.queue.get(), 1)).message == "threaded"
+        finally:
+            buffer.unsubscribe(sub)
+
+    asyncio.run(scenario())
