@@ -14,6 +14,7 @@ from ..purl_utils.case_rules import PurlCaseMode, lowercase_purl
 from .optional_fields import DEFAULT_KEEP_FIELDS, normalize_keep, remove_optional_fields
 
 SPEC_VERSION_PATTERN = re.compile(r"^\d+\.\d+$")
+SCHEMA_VERSION_PATTERN = re.compile(r"bom-\d+\.\d+\.schema\.json")
 ALLOWED_SPEC_VERSIONS = {"1.6", "1.7"}
 
 ROOT_PRIORITY: tuple[str, ...] = (
@@ -241,8 +242,19 @@ def _apply_root_rules(
 ) -> None:
     if _rule_enabled("set_spec_version", options):
         target = options.spec_version.strip()
-        counts["set_spec_version"] = int(data.get("specVersion") != target)
+        changed = data.get("specVersion") != target
         data["specVersion"] = target
+
+        schema = data.get("$schema")
+        if isinstance(schema, str):
+            updated_schema = SCHEMA_VERSION_PATTERN.sub(
+                f"bom-{target}.schema.json", schema, count=1
+            )
+            if updated_schema != schema:
+                data["$schema"] = updated_schema
+                changed = True
+
+        counts["set_spec_version"] = int(changed)
 
     if _rule_enabled("increment_version", options):
         version = data.get("version")

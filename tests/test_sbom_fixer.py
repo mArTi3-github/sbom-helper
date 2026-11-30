@@ -579,6 +579,109 @@ def test_set_spec_version_strips_configured_value():
     assert _stats(result)["set_spec_version"] == 1
 
 
+def test_set_spec_version_updates_http_schema_version():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+    }
+    result = fix_sbom(data, SbomFixOptions(spec_version="1.7"))
+    assert result.fixed_sbom["specVersion"] == "1.7"
+    assert result.fixed_sbom["$schema"] == (
+        "http://cyclonedx.org/schema/bom-1.7.schema.json"
+    )
+    assert _stats(result)["set_spec_version"] == 1
+
+
+def test_set_spec_version_preserves_schema_scheme_host_and_suffix():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "$schema": "https://example.com/schemas/bom-1.6.schema.json?rev=1#frag",
+    }
+    result = fix_sbom(data, SbomFixOptions(spec_version="1.7"))
+    assert result.fixed_sbom["$schema"] == (
+        "https://example.com/schemas/bom-1.7.schema.json?rev=1#frag"
+    )
+    assert _stats(result)["set_spec_version"] == 1
+
+
+def test_set_spec_version_does_not_create_schema():
+    data = {"bomFormat": "CycloneDX", "specVersion": "1.6"}
+    result = fix_sbom(data, SbomFixOptions(spec_version="1.7"))
+    assert "$schema" not in result.fixed_sbom
+
+
+@pytest.mark.parametrize("schema", ["custom-schema.json", 123, None])
+def test_set_spec_version_leaves_unrecognized_schema(schema):
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "$schema": schema,
+    }
+    result = fix_sbom(data, SbomFixOptions(spec_version="1.7"))
+    assert result.fixed_sbom["$schema"] == schema
+
+
+def test_set_spec_version_disabled_leaves_schema():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+    }
+    result = fix_sbom(data, SbomFixOptions(set_spec_version=False))
+    assert result.fixed_sbom["$schema"] == (
+        "http://cyclonedx.org/schema/bom-1.6.schema.json"
+    )
+
+
+def test_set_spec_version_syncs_stale_schema_when_value_matches():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.7",
+        "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+    }
+    result = fix_sbom(data, SbomFixOptions(spec_version="1.7"))
+    assert result.fixed_sbom["$schema"] == (
+        "http://cyclonedx.org/schema/bom-1.7.schema.json"
+    )
+    assert _stats(result)["set_spec_version"] == 1
+
+
+def test_set_spec_version_synced_value_and_schema_counts_zero():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.7",
+        "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+    }
+    result = fix_sbom(data, SbomFixOptions(reorder=False, spec_version="1.7"))
+    assert result.fixed_sbom == data
+    assert _stats(result)["set_spec_version"] == 0
+
+
+def test_set_spec_version_preserves_schema_key_position_without_reorder():
+    data = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+        "version": 1,
+    }
+    result = fix_sbom(
+        data,
+        SbomFixOptions(
+            reorder=False,
+            increment_version=False,
+            spec_version="1.7",
+        ),
+    )
+    assert list(result.fixed_sbom) == [
+        "bomFormat",
+        "specVersion",
+        "$schema",
+        "version",
+    ]
+
+
 @pytest.mark.parametrize("value", [0, 1, -3])
 def test_increment_version_increments_integers(value):
     data = {"bomFormat": "CycloneDX", "specVersion": "1.7", "version": value}
