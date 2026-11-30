@@ -1,10 +1,85 @@
 from __future__ import annotations
 
+import asyncio
+import logging
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
+from purl_resolver.log_buffer import LogBuffer
+from purl_resolver.logging_config import configure_logging
 from purl_resolver.resolver.librariesio import LibrariesIoResolver
 from purl_resolver.resolver.purl2repo import Purl2RepoResolver
 from purl_resolver.settings_store import AppSettings
+
+
+def test_app_registers_logs_routes() -> None:
+    from purl_resolver.main import app
+
+    paths = {getattr(route, "path", "") for route in app.routes}
+    assert "/api/v1/logs/history" in paths
+    assert "/api/v1/logs/stream" in paths
+
+
+def test_lifespan_installs_and_removes_capture_handler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from purl_resolver.main import app, lifespan
+
+    async def unavailable_pool() -> None:
+        raise OSError("no db in tests")
+
+    monkeypatch.setattr("purl_resolver.main.create_pool", unavailable_pool)
+    monkeypatch.setattr("purl_resolver.main.build_resolvers", lambda *a, **k: [])
+    monkeypatch.setattr(
+        "purl_resolver.main.UrlValidationCache",
+        lambda _path: SimpleNamespace(expire=lambda *_a, **_k: None),
+    )
+    root = logging.getLogger()
+    saved_handlers = list(root.handlers)
+    saved_level = root.level
+    managed_loggers = (
+        "uvicorn",
+        "uvicorn.error",
+        "uvicorn.access",
+        "httpx",
+        "httpcore",
+        "asyncio",
+    )
+    saved_loggers = {
+        name: (
+            logging.getLogger(name).level,
+            logging.getLogger(name).propagate,
+            list(logging.getLogger(name).handlers),
+        )
+        for name in managed_loggers
+    }
+
+    async def run() -> None:
+        async with lifespan(app):
+            buffer = app.state.log_buffer
+            handler = app.state.log_capture_handler
+            assert isinstance(buffer, LogBuffer)
+            assert root.handlers[0] is handler
+            logging.getLogger("purl_resolver.test").info("capture-probe")
+            assert any(
+                entry.message == "capture-probe" for entry in buffer.history()
+            )
+            configure_logging(logging.DEBUG)
+            assert root.handlers[0] is handler
+        assert handler not in root.handlers
+
+    try:
+        asyncio.run(run())
+    finally:
+        root.handlers = saved_handlers
+        root.setLevel(saved_level)
+        for name, (level, propagate, handlers) in saved_loggers.items():
+            managed = logging.getLogger(name)
+            managed.setLevel(level)
+            managed.propagate = propagate
+            managed.handlers = handlers
 
 
 class TestResolverRegistration:

@@ -15,6 +15,7 @@ from .config import searxng_settings, settings, storage_settings
 from .db_admin_service import DbAdminService
 from .ignore_patterns_store import IgnorePatternsStore
 from .job_manager import JobManager
+from .log_buffer import LogBuffer, install_capture_handler, remove_capture_handler
 from .logging_config import configure_logging, redact_url
 from .resolver.factory import build_resolvers
 from .router import router
@@ -51,6 +52,8 @@ async def lifespan(app: FastAPI):
     app.state.sbom_fix_options_store = SbomFixOptionsStore()
     app_settings = app.state.settings_store.load()
     configure_logging(app_settings.log_level_as_int())
+    app.state.log_buffer = LogBuffer()
+    app.state.log_capture_handler = install_capture_handler(app.state.log_buffer)
     pool = None
     try:
         pool = await create_pool()
@@ -137,6 +140,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        remove_capture_handler(app.state.log_capture_handler)
         reap_task.cancel()
         expire_task.cancel()
         if app.state.job_manager is not None:
