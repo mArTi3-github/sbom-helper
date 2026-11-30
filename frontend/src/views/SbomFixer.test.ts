@@ -767,6 +767,34 @@ describe('SbomFixer.vue', () => {
     expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('keeps save disabled while a save request is in flight', async () => {
+    getFixOptionsMock.mockResolvedValue({
+      options: { ...cloneOptions(), reorder: false },
+    })
+    let resolveSave: (value: { status: string }) => void = () => {}
+    saveFixOptionsMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSave = resolve
+      }),
+    )
+    const wrapper = await mountFixer()
+    await wrapper.find(rule('components.fill_missing_gost_properties')).setValue(true)
+    await wrapper.find('.save-settings').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const saveButton = () => wrapper.find('.save-settings').element as HTMLButtonElement
+    expect(saveButton().disabled).toBe(true)
+
+    await wrapper.find('.reset-defaults').trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(saveButton().disabled).toBe(true)
+
+    resolveSave({ status: 'saved' })
+    await flushPromises()
+    expect(wrapper.find('.save-status').text()).toContain('Unsaved changes')
+    expect(saveButton().disabled).toBe(false)
+  })
+
   it('clears the Saved status when options change or a new file is selected', async () => {
     const wrapper = await mountFixer()
 

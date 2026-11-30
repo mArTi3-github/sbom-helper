@@ -443,6 +443,7 @@ const issuesOpen = ref(false)
 const downloadIndent = ref(4)
 const optionsLoaded = ref(false)
 const savedSnapshot = ref<string | null>(null)
+const saving = ref(false)
 
 const fieldCatalog = ref<FieldCatalogResponse | null>(null)
 const catalogFailed = ref(false)
@@ -601,7 +602,7 @@ const isDirty = computed(
 )
 
 const canSave = computed(
-  () => optionsLoaded.value && isDirty.value && saveStatus.value !== 'saving',
+  () => optionsLoaded.value && isDirty.value && !saving.value,
 )
 
 const openHelpId = ref<string | null>(null)
@@ -789,6 +790,7 @@ function onFileSelected(file: File): void {
 async function handleSave(): Promise<void> {
   if (!canSave.value) return
   const payload = withNormalizedPatterns()
+  saving.value = true
   saveStatus.value = 'saving'
   saveError.value = null
   try {
@@ -798,6 +800,8 @@ async function handleSave(): Promise<void> {
   } catch (e: unknown) {
     saveError.value = describeError(e)
     saveStatus.value = 'error'
+  } finally {
+    saving.value = false
   }
 }
 
