@@ -55,96 +55,111 @@ async def lifespan(app: FastAPI):
     app.state.log_buffer = LogBuffer()
     app.state.log_capture_handler = install_capture_handler(app.state.log_buffer)
     pool = None
+    expire_task: asyncio.Task[None] | None = None
+    reap_task: asyncio.Task[None] | None = None
     try:
-        pool = await create_pool()
-        app.state.storage = PostgresCache(pool)
-        app.state.source_archive_storage = PostgresSourceArchiveStorage(pool)
-        logger.info("Connected to PostgreSQL at %s", redact_url(storage_settings.url))
-    except (asyncpg.InvalidCatalogNameError, OSError, Exception):
-        logger.warning(
-            "PostgreSQL unavailable, falling back to in-memory cache", exc_info=True
+        try:
+            pool = await create_pool()
+            app.state.storage = PostgresCache(pool)
+            app.state.source_archive_storage = PostgresSourceArchiveStorage(pool)
+            logger.info(
+                "Connected to PostgreSQL at %s", redact_url(storage_settings.url)
+            )
+        except (asyncpg.InvalidCatalogNameError, OSError, Exception):
+            logger.warning(
+                "PostgreSQL unavailable, falling back to in-memory cache", exc_info=True
+            )
+            app.state.storage = InMemoryCache()
+            app.state.source_archive_storage = InMemorySourceArchiveStorage()
+
+        VALIDATION_CACHE_DIR = "/app/data/url_cache"
+        validation_cache = UrlValidationCache(VALIDATION_CACHE_DIR)
+        app.state.validation_cache = validation_cache
+
+        app.state.resolvers = build_resolvers(
+            settings, app_settings, searxng_settings.url
         )
-        app.state.storage = InMemoryCache()
-        app.state.source_archive_storage = InMemorySourceArchiveStorage()
-
-    VALIDATION_CACHE_DIR = "/app/data/url_cache"
-    validation_cache = UrlValidationCache(VALIDATION_CACHE_DIR)
-    app.state.validation_cache = validation_cache
-
-    app.state.resolvers = build_resolvers(settings, app_settings, searxng_settings.url)
-    app.state.db_admin_service = DbAdminService(app.state.storage)
-    app.state.validation_service = UrlValidationService(app.state.settings_store, validation_cache)
-    app.state.resolution_service = PurlResolutionService(
-        storage=app.state.storage,
-        resolvers=app.state.resolvers,
-        settings_store=app.state.settings_store,
-        validation_service=app.state.validation_service,
-    )
-    app.state.source_archive_service = SourceArchiveService(
-        storage=app.state.source_archive_storage,
-        settings_store=app.state.settings_store,
-    )
-
-    # Job manager for async SBOM enrichment
-    if isinstance(app.state.storage, PostgresCache):
-        app.state.job_manager = JobManager(
-            pool=pool,
-            resolution_service=app.state.resolution_service,
-            job_ttl_hours=app_settings.job_ttl_hours,
+        app.state.db_admin_service = DbAdminService(app.state.storage)
+        app.state.validation_service = UrlValidationService(
+            app.state.settings_store, validation_cache
         )
-        await app.state.job_manager.start()
-        logger.info("Job manager started")
-    else:
-        logger.warning("PostgreSQL unavailable — job queue disabled")
-        app.state.job_manager = None
+        app.state.resolution_service = PurlResolutionService(
+            storage=app.state.storage,
+            resolvers=app.state.resolvers,
+            settings_store=app.state.settings_store,
+            validation_service=app.state.validation_service,
+        )
+        app.state.source_archive_service = SourceArchiveService(
+            storage=app.state.source_archive_storage,
+            settings_store=app.state.settings_store,
+        )
 
-    spa_dir = pathlib.Path("/app/frontend/dist")
-    if spa_dir.is_dir():
-        app.mount("/", SPAStaticFiles(directory=str(spa_dir), html=True), name="spa")
-        logger.info("Serving SPA from %s", spa_dir)
-    else:
-        logger.warning("No SPA directory found — frontend will not be served")
+        # Job manager for async SBOM enrichment
+        if isinstance(app.state.storage, PostgresCache):
+            app.state.job_manager = JobManager(
+                pool=pool,
+                resolution_service=app.state.resolution_service,
+                job_ttl_hours=app_settings.job_ttl_hours,
+            )
+            await app.state.job_manager.start()
+            logger.info("Job manager started")
+        else:
+            logger.warning("PostgreSQL unavailable — job queue disabled")
+            app.state.job_manager = None
 
-    logger.info(
-        "Configured resolvers: %s",
-        ", ".join(r.name for r in app.state.resolvers),
-    )
-    logger.info(
-        "Feature flags: ecosystems=%s librariesio=%s depsdev=%s apk=%s llm=%s",
-        app_settings.ecosystems_enabled,
-        app_settings.librariesio_enabled,
-        app_settings.depsdev_enabled,
-        app_settings.apk_resolver_enabled,
-        app_settings.llm_resolver_enabled,
-    )
-    logger.info("Log level: %s", logging.getLevelName(app_settings.log_level_as_int()))
+        spa_dir = pathlib.Path("/app/frontend/dist")
+        if spa_dir.is_dir():
+            app.mount("/", SPAStaticFiles(directory=str(spa_dir), html=True), name="spa")
+            logger.info("Serving SPA from %s", spa_dir)
+        else:
+            logger.warning("No SPA directory found — frontend will not be served")
 
-    async def _expire_url_cache():
-        while True:
-            await asyncio.sleep(86400)
-            current_settings = app.state.settings_store.load()
-            max_age = current_settings.revalidation_cooldown_hours * 3600
-            app.state.validation_cache.expire(max_age)
+        logger.info(
+            "Configured resolvers: %s",
+            ", ".join(r.name for r in app.state.resolvers),
+        )
+        logger.info(
+            "Feature flags: ecosystems=%s librariesio=%s depsdev=%s apk=%s llm=%s",
+            app_settings.ecosystems_enabled,
+            app_settings.librariesio_enabled,
+            app_settings.depsdev_enabled,
+            app_settings.apk_resolver_enabled,
+            app_settings.llm_resolver_enabled,
+        )
+        logger.info(
+            "Log level: %s", logging.getLevelName(app_settings.log_level_as_int())
+        )
 
-    async def _reap_orphaned_zombies():
-        while True:
-            await asyncio.sleep(1.0)
-            try:
-                reap_orphaned_processes()
-            except Exception:
-                logger.warning("Failed to reap orphaned processes", exc_info=True)
+        async def _expire_url_cache():
+            while True:
+                await asyncio.sleep(86400)
+                current_settings = app.state.settings_store.load()
+                max_age = current_settings.revalidation_cooldown_hours * 3600
+                app.state.validation_cache.expire(max_age)
 
-    expire_task = asyncio.create_task(_expire_url_cache())
-    reap_task = asyncio.create_task(_reap_orphaned_zombies())
+        async def _reap_orphaned_zombies():
+            while True:
+                await asyncio.sleep(1.0)
+                try:
+                    reap_orphaned_processes()
+                except Exception:
+                    logger.warning(
+                        "Failed to reap orphaned processes", exc_info=True
+                    )
 
-    try:
+        expire_task = asyncio.create_task(_expire_url_cache())
+        reap_task = asyncio.create_task(_reap_orphaned_zombies())
+
         yield
     finally:
         remove_capture_handler(app.state.log_capture_handler)
-        reap_task.cancel()
-        expire_task.cancel()
-        if app.state.job_manager is not None:
-            await app.state.job_manager.stop()
+        if reap_task is not None:
+            reap_task.cancel()
+        if expire_task is not None:
+            expire_task.cancel()
+        job_manager = getattr(app.state, "job_manager", None)
+        if job_manager is not None:
+            await job_manager.stop()
         if pool is not None:
             await pool.close()
 
