@@ -236,6 +236,28 @@ def test_diverged_branch_aborts_before_build(make_deploy: DeployFixture) -> None
     assert "up -d --build" not in fx.docker_calls()
 
 
+def test_update_script_self_reexecutes(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    new_script = "#!/usr/bin/env bash\nprintf 'reexec\\n' > reexec-marker\nexit 0\n"
+    fx.commit_target({"src/new.txt": "target\n"}, script=new_script)
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (fx.work / "reexec-marker").read_text() == "reexec\n"
+    assert "re-executing updated script" in result.stdout
+    assert "up -d --build" not in fx.docker_calls()
+
+
+def test_broken_updated_script_aborts_before_build(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"}, script="#!/usr/bin/env bash\nif then\n")
+    result = fx.run_update()
+    assert result.returncode != 0
+    assert "syntax error" in result.stdout
+    assert "up -d --build" not in fx.docker_calls()
+
+
 def test_switching_branch_uses_branch_head(make_deploy: DeployFixture) -> None:
     fx = make_deploy
     fx.git(fx.work, "checkout", "-q", "-b", "dev")

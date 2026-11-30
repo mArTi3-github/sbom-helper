@@ -12,6 +12,7 @@ cd "$SCRIPT_DIR"
 # ------------------------------------------------------------------
 # Configuration
 # ------------------------------------------------------------------
+ORIG_ARGS=("$@")
 VERBOSE=false
 while getopts "v" opt; do
   case $opt in
@@ -116,6 +117,25 @@ reconcile_git() {
   log "Updated $(git rev-parse --short "$OLD_HEAD")..$(git rev-parse --short "$TARGET")."
 }
 
+maybe_reexec() {
+  local current
+  current="$(git rev-parse HEAD)"
+  if git diff --quiet "$OLD_HEAD" "$current" -- scripts/update.sh; then
+    return 0
+  fi
+  if [ "${SBOM_UPDATE_REEXEC:-0}" = "1" ]; then
+    log "scripts/update.sh changed again; continuing without another re-exec."
+    return 0
+  fi
+  if ! bash -n "$SCRIPT_DIR/scripts/update.sh"; then
+    error "Updated scripts/update.sh has a syntax error; aborting before deploy."
+    exit 1
+  fi
+  log "scripts/update.sh changed — re-executing updated script..."
+  export SBOM_UPDATE_REEXEC=1
+  exec bash "$SCRIPT_DIR/scripts/update.sh" "${ORIG_ARGS[@]}"
+}
+
 cleanup() {
   local exit_code=$?
   if [ $exit_code -ne 0 ]; then
@@ -132,6 +152,7 @@ trap cleanup EXIT
 log "Checking git state..."
 ensure_searxng_writable
 reconcile_git
+maybe_reexec
 
 # ------------------------------------------------------------------
 # 2. Pull updated base images
