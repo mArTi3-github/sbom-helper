@@ -302,3 +302,33 @@ export interface SbomFixResponse {
 export interface SbomFixOptionsResponse {
   options: SbomFixOptions
 }
+
+export type LogLevel = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL'
+
+export interface LogEntry {
+  seq: number
+  timestamp: string
+  level: LogLevel
+  logger: string
+  job_id: string | null
+  message: string
+  exc_text: string | null
+  pid: number
+}
+
+export interface LogStreamHello {
+  session_id: string
+  pid: number
+  started_at: string
+  buffer_size: number
+  oldest_seq: number | null
+  latest_seq: number | null
+}
+
+export interface LogResetEvent extends LogStreamHello {
+  reason: 'buffer_overflow' | 'new_session'
+}
+
+export interface LogHistoryResponse extends LogStreamHello {
+  entries: LogEntry[]
+}
