@@ -454,7 +454,7 @@ Known side effect: removing `components[].licenses` can surface `component.missi
 - Issues are collected **only** from the final fixed document; rules never emit issues, so there are no cascading duplicates.
 - The `reorder` rule (rule 1) is the final mutation; no rule runs after it.
 - `spec_version` is validated as `^\d+\.\d+$` regardless of `set_spec_version`; values outside `1.6`/`1.7` are allowed but reported as `root.spec_version_not_allowed`.
-- `set_spec_version` updates the version segment of an existing `bom-X.Y.schema.json` `$schema` value and never creates or reorders `$schema`.
+- `set_spec_version` updates the version segment of an existing `bom-X.Y.schema.json` `$schema` value and never creates or reorders `$schema` (the `reorder` rule may still move prioritized root keys ahead of it).
 - A `$schema` value that does not contain `bom-X.Y.schema.json` is not a rule error and is left unchanged.
 - `manufacturer` is trimmed and must be a non-empty string regardless of `add_manufacturer`; an empty/whitespace value is rejected by the model validator.
 - `metadata.timestamp` is added only when absent, `null`, or empty string. It is reported as `metadata.missing_timestamp` when absent, `null`, empty, or a non-string value. An existing non-empty string is never overwritten, and its format is not validated or reported.

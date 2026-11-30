@@ -706,7 +706,7 @@ describe('SbomFixer.vue', () => {
     expect(wrapper.find('.save-status').text()).toContain('Saved')
   })
 
-  it('keeps save disabled until saved options load', async () => {
+  it('keeps save disabled after load until an edit', async () => {
     let resolveOptions: (value: { options: SbomFixOptions }) => void = () => {}
     getFixOptionsMock.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -721,7 +721,14 @@ describe('SbomFixer.vue', () => {
 
     resolveOptions({ options: cloneOptions() })
     await flushPromises()
+
+    expect(wrapper.find('.options-warning').exists()).toBe(false)
     expect(saveButton().disabled).toBe(true)
+    expect(wrapper.find('.save-status').text()).not.toContain('Unsaved changes')
+
+    await wrapper.find(rule('reorder')).setValue(false)
+    await flushPromises()
+    expect(saveButton().disabled).toBe(false)
   })
 
   it('enables save and shows unsaved changes after an edit', async () => {
@@ -765,6 +772,31 @@ describe('SbomFixer.vue', () => {
 
     expect(wrapper.find('.save-status').text()).toContain('Unsaved changes')
     expect((wrapper.find('.save-settings').element as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('keeps save disabled when a file is selected during a pending save', async () => {
+    let resolveSave: (value: { status: string }) => void = () => {}
+    saveFixOptionsMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSave = resolve
+      }),
+    )
+    const wrapper = await mountFixer()
+    await wrapper.find(rule('components.fill_missing_gost_properties')).setValue(true)
+    await wrapper.find('.save-settings').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    const saveButton = () => wrapper.find('.save-settings').element as HTMLButtonElement
+    expect(saveButton().disabled).toBe(true)
+
+    await selectFile(wrapper, 'other.json')
+    expect(saveButton().disabled).toBe(true)
+
+    resolveSave({ status: 'saved' })
+    await flushPromises()
+    expect(saveButton().disabled).toBe(true)
+    expect(wrapper.find('.save-status').text()).toContain('Saved')
+    expect(wrapper.find('.save-status').text()).not.toContain('Unsaved changes')
   })
 
   it('keeps save disabled while a save request is in flight', async () => {
