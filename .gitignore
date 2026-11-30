@@ -14,3 +14,4 @@ docker-compose.override.yml
 .superpowers/
 .misc/architechture_analysis_results/
 backups/
+.env

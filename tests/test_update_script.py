@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+UPDATE_SCRIPT = REPO_ROOT / "scripts" / "update.sh"
+
+
+class DeployFixture:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.bin = root / "bin"
+        self.bin.mkdir()
+        self.docker_log = root / "docker.log"
+        self._write_docker_stub()
+
+        self.seed = root / "seed"
+        self.seed.mkdir()
+        (self.seed / "scripts").mkdir()
+        shutil.copy2(UPDATE_SCRIPT, self.seed / "scripts" / "update.sh")
+        (self.seed / "searxng").mkdir()
+        (self.seed / "searxng" / "settings.yml").write_text("use_default_settings: true\n")
+        (self.seed / "searxng" / "limiter.toml").write_text("[botdetection]\n")
+        (self.seed / "docker-compose.yml").write_text("services: {}\n")
+        (self.seed / "README.md").write_text("v1\n")
+        (self.seed / ".env.example").write_text("SEARXNG_SECRET=\n")
+        (self.seed / ".gitignore").write_text(".env\n")
+
+        self.git(self.seed, "init", "-q", "-b", "main")
+        self.git(self.seed, "config", "user.email", "test@example.com")
+        self.git(self.seed, "config", "user.name", "Test")
+        self.git(self.seed, "add", ".")
+        self.git(self.seed, "commit", "-qm", "base")
+
+        self.remote = root / "origin.git"
+        subprocess.run(
+            ["git", "clone", "-q", "--bare", str(self.seed), str(self.remote)],
+            check=True,
+        )
+        self.git(self.seed, "remote", "add", "origin", str(self.remote))
+        self.git(self.seed, "push", "-q", "-u", "origin", "main")
+
+        self.work = root / "work"
+        subprocess.run(
+            ["git", "clone", "-q", str(self.remote), str(self.work)],
+            check=True,
+        )
+        self.git(self.work, "config", "user.email", "test@example.com")
+        self.git(self.work, "config", "user.name", "Test")
+        (self.work / ".env").write_text("SEARXNG_SECRET=test\n")
+
+    def _write_docker_stub(self) -> None:
+        stub = self.bin / "docker"
+        stub.write_text(
+            """#!/usr/bin/env bash
+set -u
+{ printf 'docker'; printf ' %q' "$@"; printf '\\n'; } >> "$DOCKER_LOG"
+if [ "${DOCKER_FAIL_MATCH:-}" != "" ]; then
+  case "$*" in *"$DOCKER_FAIL_MATCH"*) exit 1 ;; esac
+fi
+if [ "$1" = "run" ]; then
+  for arg in "$@"; do
+    case "$arg" in
+      *:/target) chmod -R u+w "${arg%:/target}" 2>/dev/null || true ;;
+    esac
+  done
+  exit 0
+fi
+if [ "$1" = "inspect" ]; then
+  echo "${FAKE_CURRENT_IMAGE:-sha256:previous}"
+  exit 0
+fi
+if [ "$1" = "image" ] && [ "$2" = "inspect" ]; then
+  echo "${FAKE_CURRENT_IMAGE:-sha256:previous}"
+  exit 0
+fi
+exit 0
+"""
+        )
+        stub.chmod(0o755)
+
+    def git(self, cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args], cwd=cwd, text=True, capture_output=True, check=True
+        )
+
+    def commit_target(
+        self,
+        files: dict[str, str],
+        message: str = "target",
+        script: str | None = None,
+    ) -> None:
+        for rel, content in files.items():
+            path = self.seed / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        if script is not None:
+            (self.seed / "scripts" / "update.sh").write_text(script)
+        self.git(self.seed, "add", ".")
+        self.git(self.seed, "commit", "-qm", message)
+        self.git(self.seed, "push", "-q", "origin", "main")
+
+    def run_update(
+        self, *args: str, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        merged = os.environ.copy()
+        merged["PATH"] = f"{self.bin}:{merged['PATH']}"
+        merged["DOCKER_LOG"] = str(self.docker_log)
+        merged.update(env or {})
+        self.docker_log.write_text("")
+        return subprocess.run(
+            ["bash", "scripts/update.sh", *args],
+            cwd=self.work,
+            text=True,
+            capture_output=True,
+            env=merged,
+            timeout=120,
+        )
+
+    def docker_calls(self) -> str:
+        return self.docker_log.read_text() if self.docker_log.exists() else ""
+
+    def head(self) -> str:
+        return self.git(self.work, "rev-parse", "HEAD").stdout.strip()
+
+    def target_head(self) -> str:
+        return self.git(self.seed, "rev-parse", "HEAD").stdout.strip()
+
+    def stash_list(self) -> str:
+        return self.git(self.work, "stash", "list").stdout
+
+
+@pytest.fixture
+def make_deploy(tmp_path: Path) -> DeployFixture:
+    return DeployFixture(tmp_path)
+
+
+def test_update_script_parses() -> None:
+    result = subprocess.run(
+        ["bash", "-n", str(UPDATE_SCRIPT)], text=True, capture_output=True
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_env_is_gitignored() -> None:
+    lines = (REPO_ROOT / ".gitignore").read_text().splitlines()
+    assert ".env" in lines
+
+
+def test_compose_disables_searxng_ownership_chown() -> None:
+    text = (REPO_ROOT / "docker-compose.yml").read_text()
+    assert "FORCE_OWNERSHIP=false" in text
