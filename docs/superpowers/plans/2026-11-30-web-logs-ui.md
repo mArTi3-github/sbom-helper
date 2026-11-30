@@ -1810,10 +1810,27 @@ Expected: FAIL — `Failed to resolve import "./Logs.vue"`.
 },
 ```
 
-- `frontend/src/components/AppNav.vue`: добавить в `routes`
-  `{ path: '/logs', nameKey: 'nav.logs' }` после `dbAdmin`.
-- `frontend/src/views/HomePage.vue`: добавить
-  `{ route: '/logs', ns: 'logs' }` перед `dbAdmin` или после него.
+- `frontend/src/components/AppNav.vue`: **не** добавлять Logs в массив
+  `routes` с бизнес-разделами. Сделать правую группу утилит рядом с
+  «Настройками»:
+
+```vue
+<div class="nav-right">
+  <router-link to="/logs" class="nav-link" active-class="nav-link--active">
+    {{ t('nav.logs') }}
+  </router-link>
+  <router-link to="/settings" class="nav-link" active-class="nav-link--active">
+    {{ t('nav.settings') }}
+  </router-link>
+</div>
+```
+
+  CSS: `.nav-right { margin-left: auto; display: flex; gap: 0.25rem; }`;
+  у `.nav-link--settings` убрать `margin-left: auto` (его заменяет
+  `.nav-right`). Визуальный порядок справа: «Логи», затем «Настройки».
+- `frontend/src/views/HomePage.vue`: добавить `{ route: '/logs', ns: 'logs' }`
+  последним, сразу после плитки настроек, чтобы утилита не вставала в ряд
+  бизнес-функций.
 - `en.json`:
   - в `nav`: `"logs": "Logs"`;
   - новый блок `logs` (ключи использовать в компоненте):
@@ -1960,7 +1977,9 @@ git commit -m "feat(logs): add live logs page with filters and controls"
 - Invariants: live-only, client-side filters, минимальный уровень, UTC/local,
   авторизации нет, single-process, отсутствие db/searxng;
 - Test Coverage: добавить новые тесты;
-- Global: nav и home теперь включают Logs; обновить перечисление ссылок.
+- Global: nav включает Logs в правой группе утилит рядом с «Настройками» (не
+  среди бизнес-разделов); home включает плитку Logs рядом с настройками;
+  обновить перечисление ссылок.
 
 - [ ] **Step 4: Обновить INDEX и README**
 

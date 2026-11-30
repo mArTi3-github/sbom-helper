@@ -240,8 +240,9 @@ SSE-потока, чтобы не было гонки между отдельн�
 - `frontend/src/types/api.ts` — `LogLevel`, `LogEntry`, `LogHistoryResponse`,
   `LogStreamHello`, `LogResetEvent`.
 - `frontend/src/router/index.ts` — маршрут `/logs` (`name: 'logs'`).
-- `frontend/src/components/AppNav.vue` — пункт `nav.logs` (рядом с DB Admin).
-- `frontend/src/views/HomePage.vue` — плитка `/logs` с `logs.title/subtitle`.
+- `frontend/src/components/AppNav.vue` — пункт `nav.logs` в правой группе
+  утилит, вплотную к «Настройкам», а не среди бизнес-разделов.
+- `frontend/src/views/HomePage.vue` — плитка `/logs` рядом с плиткой настроек.
 - `frontend/src/i18n/locales/{en,ru}.json` — одинаковый набор ключей `nav.logs`
   и `logs.*` (заголовки, статусы, фильтры, кнопки, пустые состояния, уровни,
   подсказки, ошибки).
