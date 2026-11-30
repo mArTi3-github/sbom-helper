@@ -75,10 +75,19 @@ async function scrollToBottom() {
   if (container) container.scrollTop = container.scrollHeight
 }
 
+function resetTimelineState() {
+  entries.value = []
+  lastSeq.value = 0
+  paused.value = false
+  pausedAtSeq.value = 0
+  expandedTraces.value = new Set()
+  droppedCount.value = 0
+  clientDropped.value = 0
+}
+
 function onHello(hello: LogStreamHello) {
   if (sessionId.value && hello.session_id !== sessionId.value) {
-    entries.value = []
-    lastSeq.value = 0
+    resetTimelineState()
     resetBanner.value = false
   }
   sessionId.value = hello.session_id
@@ -97,8 +106,7 @@ function onEntry(entry: LogEntry) {
 }
 
 function onReset() {
-  entries.value = []
-  lastSeq.value = 0
+  resetTimelineState()
   resetBanner.value = true
 }
 
