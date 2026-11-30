@@ -23,6 +23,8 @@ shift $((OPTIND - 1))
 BRANCH="${1:-main}"
 COMPOSE_FILES=("-f" "docker-compose.yml")
 PULL_TIMEOUT="${PULL_TIMEOUT:-300}"
+SEARXNG_DIR="$SCRIPT_DIR/searxng"
+SEARXNG_IMAGE="searxng/searxng:latest"
 ts()  { date '+%Y-%m-%d %H:%M:%S'; }
 log()  { printf "[deploy %s] %s\n" "$(ts)" "$*"; }
 error(){ printf "[deploy %s] ERROR: %s\n" "$(ts)" "$*"; }
@@ -52,6 +54,23 @@ if [ -z "$CURRENT_SEARXNG_SECRET" ]; then
   log "Generated SEARXNG_SECRET in .env."
 fi
 
+ensure_searxng_writable() {
+  [ -d "$SEARXNG_DIR" ] || return 0
+  if [ -w "$SEARXNG_DIR" ]; then
+    return 0
+  fi
+  log "searxng/ is not writable by the current user; fixing ownership..."
+  if ! docker run --rm -v "$SEARXNG_DIR:/target" --entrypoint chown \
+      "$SEARXNG_IMAGE" -R "$(id -u):$(id -g)" /target; then
+    error "Could not fix ownership of searxng/; fix it manually and re-run."
+    return 1
+  fi
+  if [ ! -w "$SEARXNG_DIR" ]; then
+    error "searxng/ is still not writable after ownership fix."
+    return 1
+  fi
+}
+
 cleanup() {
   local exit_code=$?
   if [ $exit_code -ne 0 ]; then
@@ -61,6 +80,8 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
+
+ensure_searxng_writable
 
 # ------------------------------------------------------------------
 # 1. Check git working tree and switch to target branch

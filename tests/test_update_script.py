@@ -155,3 +155,29 @@ def test_env_is_gitignored() -> None:
 def test_compose_disables_searxng_ownership_chown() -> None:
     text = (REPO_ROOT / "docker-compose.yml").read_text()
     assert "FORCE_OWNERSHIP=false" in text
+
+
+def test_unwritable_searxng_is_chowned_via_docker(make_deploy: DeployFixture) -> None:
+    if os.geteuid() == 0:
+        pytest.skip("root can write to a 0555 directory")
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    searxng_dir = fx.work / "searxng"
+    searxng_dir.chmod(0o555)
+    try:
+        result = fx.run_update()
+    finally:
+        searxng_dir.chmod(0o755)
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = fx.docker_calls()
+    assert "run --rm -v" in calls
+    assert "chown" in calls
+    assert calls.index("chown") < calls.index("pull")
+
+
+def test_writable_searxng_skips_ownership_fix(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "chown" not in fx.docker_calls()
