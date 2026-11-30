@@ -58,7 +58,7 @@ bind-mount, прерванный checkout, неудачная сборка) не
 ## Anti-goals
 
 - `git clean -fd`: `.env` не отслеживается и не игнорируется, его удалит.
-- `git reset --hard` по путям, не связанным с обновлением.
+- `git reset --hard` без сохранения tracked-изменений в stash.
 - Молчаливый `git stash pop || true`.
 - Rollback, который собирает образ из рабочего дерева.
 - Скрытие реальной ошибки за «успешным» rollback.
@@ -132,7 +132,9 @@ docker run --rm -v "$SCRIPT_DIR/searxng:/target" \
    - `UNTRACKED` — `git ls-files --others --exclude-standard`;
    - `DIRTY` — `git diff --name-only OLD_HEAD` (staged + unstaged tracked).
 8. Если `UNTRACKED ∩ CHANGED` непусто — это признак прерванного предыдущего
-   обновления. Выполняется `git reset --hard "$TARGET"`. Проверено: такой reset
+   обновления. Перед reset, если `DIRTY` непусто, tracked-изменения сохраняются
+   в stash (без авто-pop), чтобы не потерять возможные локальные правки. Затем
+   выполняется `git reset --hard "$TARGET"`. Проверено: такой reset
    перезаписывает только untracked-файлы, чьи пути есть в целевом коммите, и
    оставляет `.env`, `data/` и прочие неконфликтующие untracked-файлы.
 9. Иначе, если `DIRTY` непусто — `git stash push -m "auto-stash before deploy ..."`

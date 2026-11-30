@@ -390,6 +390,23 @@ def test_interrupted_update_with_untracked_collision_is_reset(
     assert "interrupted update" in result.stdout
 
 
+def test_interrupted_update_preserves_tracked_edits(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n", "src/other.txt": "other\n"})
+    (fx.work / "src").mkdir()
+    (fx.work / "src" / "new.txt").write_text("partial\n")
+    (fx.work / "README.md").write_text("local edit\n")
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert len(fx.stash_list().splitlines()) == 1
+    assert fx.git(fx.work, "show", "refs/stash:README.md").stdout == "local edit\n"
+    assert "NOT restored automatically" in result.stdout
+
+
 def test_tracked_changes_are_stashed_and_not_restored(
     make_deploy: DeployFixture,
 ) -> None:
@@ -433,7 +450,7 @@ def test_switching_branch_uses_branch_head(make_deploy: DeployFixture) -> None:
 
 Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged or switching"`
 
-Expected: `test_clean_fast_forward` PASSES against the old script (it is the regression baseline); the interrupted-update, tracked-stash, divergence, and branch-switch tests FAIL because the old script uses `stash pop`, aborts on untracked collisions, and captures `OLD_HEAD` before switching branches.
+Expected: `test_clean_fast_forward` PASSES against the old script (it is the regression baseline); the interrupted-update (both variants), tracked-stash, divergence, and branch-switch tests FAIL because the old script uses `stash pop`, aborts on untracked collisions, and captures `OLD_HEAD` before switching branches.
 
 - [ ] **Step 3: Replace stash/checkout/pull with `reconcile_git`**
 
@@ -471,12 +488,18 @@ reconcile_git() {
   if [ -n "$collisions" ]; then
     log "Detected an interrupted update; resetting working tree to origin/$BRANCH..."
     debug "Overwriting untracked paths: $collisions"
+    if [ -n "$(git diff --name-only "$OLD_HEAD")" ]; then
+      log "Uncommitted tracked changes detected — stashing before reset..."
+      git stash push -m "auto-stash before interrupted-update repair $(date '+%Y-%m-%d %H:%M:%S')"
+      STASH_REF="$(git rev-parse refs/stash)"
+      log "Tracked changes saved to stash '$STASH_REF'; they are NOT restored automatically. Restore with: git stash pop $STASH_REF"
+    fi
     git reset --hard "$TARGET"
   else
     if [ -n "$(git diff --name-only "$OLD_HEAD")" ]; then
       log "Uncommitted tracked changes detected — stashing..."
       git stash push -m "auto-stash before deploy $(date '+%Y-%m-%d %H:%M:%S')"
-      STASH_REF="$(git stash list --format='%gd' -n 1)"
+      STASH_REF="$(git rev-parse refs/stash)"
       log "Changes saved to stash '$STASH_REF'; they are NOT restored automatically. Restore with: git stash pop $STASH_REF"
     fi
     git merge --ff-only "$TARGET"
@@ -499,7 +522,7 @@ Remove the final `git stash pop` block entirely.
 
 Run: `.venv/bin/python -m pytest -q tests/test_update_script.py -k "fast_forward or interrupted or tracked or diverged or switching"`
 
-Expected: all five tests PASS.
+Expected: all six tests PASS.
 
 - [ ] **Step 5: Commit**
 
