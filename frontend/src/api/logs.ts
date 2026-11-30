@@ -90,6 +90,9 @@ export function openLogStream(options: LogStreamOptions): LogStreamHandle {
 
   return {
     source,
-    close: () => source.close(),
+    close: () => {
+      source.close()
+      options.handlers.onStatus?.('closed')
+    },
   }
 }

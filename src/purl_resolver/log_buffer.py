@@ -131,7 +131,12 @@ class LogBuffer:
             self._entries.append(entry)
             loop = self._loop
             schedule = False
-            if self._subscribers and loop is not None and not loop.is_closed():
+            if (
+                self._subscribers
+                and loop is not None
+                and not loop.is_closed()
+                and loop.is_running()
+            ):
                 self._pending.append(entry)
                 if not self._drain_scheduled:
                     self._drain_scheduled = True

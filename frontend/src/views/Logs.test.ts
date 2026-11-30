@@ -146,6 +146,14 @@ describe('Logs.vue', () => {
     expect(wrapper.find('[data-test="logs-hint-level"]').text()).toContain('WARNING')
   })
 
+  it('persists the selected timezone', async () => {
+    const wrapper = await mountLogs()
+    await wrapper.find('[data-test="logs-timezone"]').setValue('local')
+    expect(localStorage.getItem('logsTimezone')).toBe('local')
+    await wrapper.find('[data-test="logs-timezone"]').setValue('utc')
+    expect(localStorage.getItem('logsTimezone')).toBe('utc')
+  })
+
   it('resumes live and clears stale state when the timeline resets', async () => {
     const wrapper = await mountLogs()
     streamHandlers.current.onHello({ session_id: 's1', pid: 1 })

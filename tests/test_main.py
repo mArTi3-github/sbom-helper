@@ -101,6 +101,12 @@ def test_lifespan_removes_capture_handler_on_startup_failure(
         raise OSError("no db in tests")
 
     def fail_build_resolvers(*_args: object, **_kwargs: object) -> list[object]:
+        active = [
+            handler
+            for handler in logging.getLogger().handlers
+            if getattr(handler, "_sbom_log_capture", False)
+        ]
+        assert active, "capture handler should be installed before resolvers fail"
         raise RuntimeError("resolver construction failed")
 
     monkeypatch.setattr("purl_resolver.main.create_pool", unavailable_pool)

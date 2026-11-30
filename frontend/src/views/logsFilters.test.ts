@@ -51,4 +51,14 @@ describe('logsFilters', () => {
     expect(line).toContain('[job=j1]')
     expect(line).toContain('Traceback')
   })
+
+  it('returns the original string for invalid ISO in local mode', () => {
+    expect(formatLogTime('not-a-date', 'local')).toBe('not-a-date')
+  })
+
+  it('formats valid ISO in local mode with a stable shape', () => {
+    expect(formatLogTime('2026-11-30T09:57:32.123Z', 'local')).toMatch(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/,
+    )
+  })
 })

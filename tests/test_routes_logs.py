@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from purl_resolver.log_buffer import LogBuffer
+from purl_resolver.log_buffer import LogBuffer, LogSubscription
 from purl_resolver.routes.logs import _log_event_stream, router, stream_logs
 
 
@@ -88,6 +88,37 @@ async def test_stream_hello_backlog_and_live() -> None:
     buffer.append(_record("live"))
     live = await asyncio.wait_for(anext(gen), 1)
     assert "live" in live
+    await gen.aclose()
+
+
+@pytest.mark.asyncio
+async def test_stream_log_event_includes_event_id() -> None:
+    buffer = LogBuffer()
+    entry = buffer.append(_record("identified"))
+    gen = _log_event_stream(buffer, None, 10)
+    assert "event: hello" in await anext(gen)
+    line = await anext(gen)
+    assert "event: log" in line
+    assert f"id: {buffer.session_id}:{entry.seq}" in line
+    await gen.aclose()
+
+
+@pytest.mark.asyncio
+async def test_stream_emits_dropped_event(monkeypatch) -> None:
+    buffer = LogBuffer()
+    subscription = LogSubscription(
+        queue=asyncio.Queue(),
+        backlog=[],
+        gap_reason=None,
+        last_seq=0,
+        dropped=2,
+    )
+    monkeypatch.setattr(buffer, "subscribe", lambda *_a, **_k: subscription)
+    gen = _log_event_stream(buffer, None, 0)
+    assert "event: hello" in await anext(gen)
+    dropped = await anext(gen)
+    assert "event: dropped" in dropped
+    assert '{"count":2}' in dropped
     await gen.aclose()
 
 

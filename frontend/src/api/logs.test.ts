@@ -79,5 +79,6 @@ describe('logs api', () => {
     expect(onStatus).toHaveBeenCalledWith('reconnecting')
     handle.close()
     expect(source.close).toHaveBeenCalled()
+    expect(onStatus).toHaveBeenCalledWith('closed')
   })
 })

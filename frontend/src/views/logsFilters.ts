@@ -22,11 +22,11 @@ export interface LogFilters {
 export function matchesLogFilters(entry: LogEntry, filters: LogFilters): boolean {
   if (LEVEL_RANK[entry.level] < LEVEL_RANK[filters.minLevel]) return false
   if (filters.logger && entry.logger !== filters.logger) return false
-  const jobId = filters.jobId.trim().toLocaleLowerCase()
-  if (jobId && !(entry.job_id ?? '').toLocaleLowerCase().includes(jobId)) return false
-  const query = filters.query.trim().toLocaleLowerCase()
+  const jobId = filters.jobId.trim().toLowerCase()
+  if (jobId && !(entry.job_id ?? '').toLowerCase().includes(jobId)) return false
+  const query = filters.query.trim().toLowerCase()
   if (query) {
-    const haystack = `${entry.message}\n${entry.exc_text ?? ''}`.toLocaleLowerCase()
+    const haystack = `${entry.message}\n${entry.exc_text ?? ''}`.toLowerCase()
     if (!haystack.includes(query)) return false
   }
   return true
@@ -39,6 +39,7 @@ function pad(value: number, size = 2): string {
 export function formatLogTime(iso: string, timezone: 'utc' | 'local'): string {
   if (timezone === 'utc') return iso
   const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
   return [
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
     `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`,
