@@ -85,7 +85,7 @@ specs/
 ├── domains/
 │   ├── purl-resolution.md           — Core resolution capability (sync + async batch + source archive mode)
 │   ├── sbom-fixing.md               — SBOM normalization fixes, optional-field removal, stats, issue report
-│   └── web-ui.md                    — Browser interface (home + seven tool pages, Vue SPA, Pinia stores, live Logs page)
+│   └── web-ui.md                    — Browser interface (home + seven tool pages, Vue SPA, Pinia stores, live Logs page via Logs.vue)
 ├── contracts/
 │   └── api-contract.md              — HTTP API contract (including db-admin, settings, jobs, and logs endpoints)
 └── decisions/

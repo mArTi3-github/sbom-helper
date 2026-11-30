@@ -760,7 +760,7 @@ Resume rules:
 - `after < oldest_seq - 1`: history gap; `hello`, `reset` with `reason: "buffer_overflow"`, the whole current buffer, then live entries.
 - `after >= latest_seq`: `hello`, then live entries without a backlog.
 - Token from another session: `hello`, `reset` with `reason: "new_session"`, the whole current buffer, then live entries. The client clears its timeline and deduplication state on a new `session_id` and on `reset`.
-- Empty buffer: `hello` with `oldest_seq = latest_seq = null`, then live entries; no `reset` is sent because nothing is missing.
+- Empty buffer with no token or a current-session token: `hello` with `oldest_seq = latest_seq = null`, then live entries; no `reset` is sent because nothing is missing. A token from another session still produces `reset` with `reason: "new_session"` even when the current buffer is empty, because the token names a different session.
 - Client disconnect or response cancellation unsubscribes the generator in `finally`.
 
 Lifecycle and scope:
