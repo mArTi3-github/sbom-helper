@@ -111,6 +111,8 @@ class LogBuffer:
         self._next_seq = 0
         self._subscribers: set[LogSubscription] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._pending: deque[LogEntry] = deque()
+        self._drain_scheduled = False
 
     def append(self, record: logging.LogRecord) -> LogEntry:
         with self._lock:
@@ -127,14 +129,23 @@ class LogBuffer:
                 pid=self.pid,
             )
             self._entries.append(entry)
-            subscribers = list(self._subscribers)
             loop = self._loop
-        if loop is not None and not loop.is_closed():
-            for sub in subscribers:
-                try:
-                    loop.call_soon_threadsafe(self._fanout, sub, entry)
-                except RuntimeError:
-                    continue
+            schedule = False
+            if self._subscribers and loop is not None and not loop.is_closed():
+                self._pending.append(entry)
+                if not self._drain_scheduled:
+                    self._drain_scheduled = True
+                    schedule = True
+            elif loop is not None and loop.is_closed():
+                self._pending.clear()
+                self._drain_scheduled = False
+        if schedule and loop is not None:
+            try:
+                loop.call_soon_threadsafe(self._drain)
+            except RuntimeError:
+                with self._lock:
+                    self._pending.clear()
+                    self._drain_scheduled = False
         return entry
 
     def history(
@@ -211,14 +222,29 @@ class LogBuffer:
                 gap_reason=gap_reason,
                 last_seq=last_seq,
             )
+            loop = asyncio.get_running_loop()
+            if self._loop is not loop:
+                self._pending.clear()
+                self._drain_scheduled = False
+            self._loop = loop
             self._subscribers.add(subscription)
-            self._loop = asyncio.get_running_loop()
         return subscription
 
     def unsubscribe(self, subscription: LogSubscription) -> None:
         subscription.closed = True
         with self._lock:
             self._subscribers.discard(subscription)
+
+    def _drain(self) -> None:
+        while True:
+            with self._lock:
+                if not self._pending:
+                    self._drain_scheduled = False
+                    return
+                entry = self._pending.popleft()
+                subscribers = list(self._subscribers)
+            for sub in subscribers:
+                self._fanout(sub, entry)
 
     def _fanout(self, sub: LogSubscription, entry: LogEntry) -> None:
         if sub.closed or entry.seq <= sub.last_seq:

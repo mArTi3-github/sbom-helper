@@ -5,6 +5,7 @@ import logging
 import re
 import sys
 import threading
+from collections.abc import Callable
 
 import pytest
 
@@ -361,3 +362,57 @@ def test_append_from_thread_publishes() -> None:
             buffer.unsubscribe(sub)
 
     asyncio.run(scenario())
+
+
+@pytest.mark.asyncio
+async def test_reversed_wakeup_scheduling_keeps_order(monkeypatch) -> None:
+    buffer = LogBuffer()
+    sub = buffer.subscribe(None, initial=0)
+    assert buffer._loop is not None
+    scheduled: list[tuple[Callable[..., None], tuple[object, ...]]] = []
+
+    def collect(callback: Callable[..., None], *args: object) -> None:
+        scheduled.append((callback, args))
+
+    monkeypatch.setattr(buffer._loop, "call_soon_threadsafe", collect)
+    try:
+        buffer.append(_record("first"))
+        buffer.append(_record("second"))
+        assert len(scheduled) == 1
+        for callback, args in reversed(scheduled):
+            callback(*args)
+        received = []
+        while not sub.queue.empty():
+            received.append(sub.queue.get_nowait())
+        assert [e.seq for e in received] == [1, 2]
+        assert [e.message for e in received] == ["first", "second"]
+    finally:
+        buffer.unsubscribe(sub)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_thread_appends_keep_order() -> None:
+    buffer = LogBuffer()
+    sub = buffer.subscribe(None, initial=0)
+    total = 200
+    workers = 4
+
+    def produce(offset: int) -> None:
+        for i in range(offset, total, workers):
+            buffer.append(_record(f"m{i}"))
+
+    try:
+        threads = [threading.Thread(target=produce, args=(n,)) for n in range(workers)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        received = []
+        while not sub.queue.empty():
+            received.append(sub.queue.get_nowait())
+        assert [e.seq for e in received] == list(range(1, total + 1))
+        assert sub.dropped == 0
+    finally:
+        buffer.unsubscribe(sub)
