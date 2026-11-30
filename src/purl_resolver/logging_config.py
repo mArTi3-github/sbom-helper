@@ -150,18 +150,34 @@ _STATIC_PREFIXES = ("/assets/", "/logo_", "/favicon", "/apple-touch-icon")
 _STATIC_PATHS = frozenset({"/icons.svg"})
 _HANDLER_MARKER = "_sbom_helper_handler"
 
+_ACCESS_RE = re.compile(r'"([A-Z]+)\s+(\S+?)\s+HTTP/[0-9.]+"\s+(\d{3})')
+
+
+def access_request_target(
+    record: logging.LogRecord,
+) -> tuple[str, str, int | None] | None:
+    args = record.args
+    if isinstance(args, (tuple, list)) and len(args) >= 3:
+        method = args[1]
+        path = str(args[2]).split("?", 1)[0]
+        if isinstance(method, str):
+            status = args[4] if len(args) >= 5 and isinstance(args[4], int) else None
+            return method, path, status
+    match = _ACCESS_RE.search(str(record.msg))
+    if match:
+        return match.group(1), match.group(2).split("?", 1)[0], int(match.group(3))
+    return None
+
 
 class NoiseFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        if record.name != "uvicorn.access" or not record.args:
+        if record.name != "uvicorn.access":
             return True
-        try:
-            method = record.args[1]
-            path = str(record.args[2]).split("?", 1)[0]
-            status = record.args[4]
-        except (IndexError, KeyError, TypeError):
+        target = access_request_target(record)
+        if target is None:
             return True
-        if isinstance(status, int) and status >= 400:
+        method, path, status = target
+        if status is not None and status >= 400:
             return True
         if method != "GET":
             return True

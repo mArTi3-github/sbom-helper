@@ -12,6 +12,7 @@ from purl_resolver.logging_config import (
     NoiseFilter,
     RedactingFilter,
     RedactingFormatter,
+    access_request_target,
     configure_logging,
     current_job_id,
     job_context,
@@ -281,6 +282,35 @@ def _access_record(method: str, path: str, status: int = 200) -> logging.LogReco
         '%s - "%s %s HTTP/%s" %d',
         ("127.0.0.1:1", method, path, "1.1", status), None,
     )
+
+
+def test_access_target_from_args() -> None:
+    record = _access_record("GET", "/health?x=1", status=500)
+    assert access_request_target(record) == ("GET", "/health", 500)
+
+
+def test_access_target_from_rendered_message() -> None:
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '127.0.0.1:1 - "GET /assets/index.js HTTP/1.1" 200', (), None,
+    )
+    assert access_request_target(record) == ("GET", "/assets/index.js", 200)
+
+
+def test_noise_filter_drops_health_after_redaction() -> None:
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '127.0.0.1:1 - "GET /health HTTP/1.1" 200', (), None,
+    )
+    assert NoiseFilter().filter(record) is False
+
+
+def test_noise_filter_keeps_api_after_redaction() -> None:
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, __file__, 1,
+        '127.0.0.1:1 - "GET /api/v1/jobs/abc HTTP/1.1" 200', (), None,
+    )
+    assert NoiseFilter().filter(record) is True
 
 
 def test_noise_filter_drops_health_and_static() -> None:
