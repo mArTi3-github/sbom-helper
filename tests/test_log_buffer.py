@@ -98,9 +98,25 @@ def test_snapshot_meta_empty_and_filled() -> None:
 @pytest.fixture
 def restore_root_handlers():
     root = logging.getLogger()
-    saved = list(root.handlers)
+    handlers = list(root.handlers)
+    level = root.level
+    names = ("uvicorn", "uvicorn.error", "uvicorn.access", "httpx", "httpcore", "asyncio")
+    saved = {
+        n: (
+            logging.getLogger(n).level,
+            logging.getLogger(n).propagate,
+            list(logging.getLogger(n).handlers),
+        )
+        for n in names
+    }
     yield root
-    root.handlers = saved
+    root.handlers = handlers
+    root.setLevel(level)
+    for n, (lvl, propagate, hs) in saved.items():
+        lg = logging.getLogger(n)
+        lg.setLevel(lvl)
+        lg.propagate = propagate
+        lg.handlers = hs
 
 
 def test_capture_handler_stores_redacted_record() -> None:
@@ -140,6 +156,14 @@ def test_capture_filter_excludes_logs_route_and_access() -> None:
     assert f.filter(access_stream) is False
     assert f.filter(own) is False
     assert f.filter(access_jobs) is True
+
+
+def test_capture_filter_excludes_own_buffer_logger() -> None:
+    f = LogCaptureFilter()
+    own = logging.LogRecord(
+        "purl_resolver.log_buffer", logging.INFO, __file__, 1, "x", (), None
+    )
+    assert f.filter(own) is False
 
 
 def test_install_capture_handler_is_idempotent_and_first(
