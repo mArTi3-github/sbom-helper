@@ -25,6 +25,9 @@ COMPOSE_FILES=("-f" "docker-compose.yml")
 PULL_TIMEOUT="${PULL_TIMEOUT:-300}"
 SEARXNG_DIR="$SCRIPT_DIR/searxng"
 SEARXNG_IMAGE="searxng/searxng:latest"
+OLD_HEAD=""
+TARGET=""
+STASH_REF=""
 ts()  { date '+%Y-%m-%d %H:%M:%S'; }
 log()  { printf "[deploy %s] %s\n" "$(ts)" "$*"; }
 error(){ printf "[deploy %s] ERROR: %s\n" "$(ts)" "$*"; }
@@ -71,6 +74,48 @@ ensure_searxng_writable() {
   fi
 }
 
+reconcile_git() {
+  OLD_HEAD="$(git rev-parse HEAD)"
+  local current_branch
+  current_branch="$(git rev-parse --abbrev-ref HEAD)"
+  if [ "$current_branch" != "$BRANCH" ]; then
+    log "Switching to branch '$BRANCH'..."
+    git checkout "$BRANCH"
+  fi
+  log "Fetching origin/$BRANCH..."
+  git fetch origin "$BRANCH"
+  TARGET="$(git rev-parse "origin/$BRANCH")"
+  if [ "$OLD_HEAD" = "$TARGET" ]; then
+    log "Already up to date with origin/$BRANCH."
+    return 0
+  fi
+  if ! git merge-base --is-ancestor "$OLD_HEAD" "$TARGET"; then
+    error "Local branch has diverged from origin/$BRANCH; manual intervention required."
+    return 1
+  fi
+  local untracked changed collisions
+  untracked="$(git ls-files --others --exclude-standard | sort)"
+  changed="$(git diff --name-only "$OLD_HEAD" "$TARGET" | sort)"
+  collisions=""
+  if [ -n "$untracked" ] && [ -n "$changed" ]; then
+    collisions="$(comm -12 <(printf '%s\n' "$untracked") <(printf '%s\n' "$changed"))"
+  fi
+  if [ -n "$collisions" ]; then
+    log "Detected an interrupted update; resetting working tree to origin/$BRANCH..."
+    debug "Overwriting untracked paths: $collisions"
+    git reset --hard "$TARGET"
+  else
+    if [ -n "$(git diff --name-only "$OLD_HEAD")" ]; then
+      log "Uncommitted tracked changes detected — stashing..."
+      git stash push -m "auto-stash before deploy $(date '+%Y-%m-%d %H:%M:%S')"
+      STASH_REF="$(git stash list --format='%gd' -n 1)"
+      log "Changes saved to stash '$STASH_REF'; they are NOT restored automatically. Restore with: git stash pop $STASH_REF"
+    fi
+    git merge --ff-only "$TARGET"
+  fi
+  log "Updated $(git rev-parse --short "$OLD_HEAD")..$(git rev-parse --short "$TARGET")."
+}
+
 cleanup() {
   local exit_code=$?
   if [ $exit_code -ne 0 ]; then
@@ -81,32 +126,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-ensure_searxng_writable
-
 # ------------------------------------------------------------------
-# 1. Check git working tree and switch to target branch
+# 1. Reconcile the git working tree with origin/$BRANCH
 # ------------------------------------------------------------------
 log "Checking git state..."
-
-if ! git diff --quiet; then
-  log "Uncommitted changes detected — stashing..."
-  git stash push -m "auto-stash before deploy $(date '+%Y-%m-%d %H:%M:%S')"
-  STASHED=true
-else
-  STASHED=false
-fi
-
-log "Switching to branch '$BRANCH'..."
-git checkout "$BRANCH"
+ensure_searxng_writable
+reconcile_git
 
 # ------------------------------------------------------------------
-# 2. Pull latest code (server is still running)
-# ------------------------------------------------------------------
-log "Pulling latest changes from origin/$BRANCH..."
-git pull origin "$BRANCH"
-
-# ------------------------------------------------------------------
-# 3. Pull updated base images
+# 2. Pull updated base images
 # ------------------------------------------------------------------
 log "Pulling base images (db service only, timeout=${PULL_TIMEOUT}s)..."
 PULL_START=$(date +%s)
@@ -129,7 +157,7 @@ else
 fi
 
 # ------------------------------------------------------------------
-# 4. Rebuild, restart, and wait for health checks
+# 3. Rebuild, restart, and wait for health checks
 # ------------------------------------------------------------------
 log "Rebuilding and restarting containers..."
 BUILD_START=$(date +%s)
@@ -143,18 +171,10 @@ BUILD_ELAPSED=$(($(date +%s) - BUILD_START))
 log "All containers healthy (build took ${BUILD_ELAPSED}s)."
 
 # ------------------------------------------------------------------
-# 5. Cleanup stale images
+# 4. Cleanup stale images
 # ------------------------------------------------------------------
 log "Cleaning up dangling images..."
 PRUNE_OUTPUT=$(docker image prune -f 2>&1) || true
 debug "docker image prune output: ${PRUNE_OUTPUT}"
-
-# ------------------------------------------------------------------
-# 6. Restore stashed changes (if any)
-# ------------------------------------------------------------------
-if [ "$STASHED" = true ]; then
-  log "Restoring stashed changes..."
-  git stash pop || true
-fi
 
 log "Deploy complete."

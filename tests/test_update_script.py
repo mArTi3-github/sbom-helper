@@ -181,3 +181,56 @@ def test_writable_searxng_skips_ownership_fix(make_deploy: DeployFixture) -> Non
     result = fx.run_update()
     assert result.returncode == 0, result.stdout + result.stderr
     assert "chown" not in fx.docker_calls()
+
+
+def test_clean_fast_forward(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert fx.stash_list() == ""
+    assert "up -d --build" in fx.docker_calls()
+    assert "--no-build" not in fx.docker_calls()
+
+
+def test_interrupted_update_with_untracked_collision_is_reset(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n", "src/other.txt": "other\n"})
+    (fx.work / "src").mkdir()
+    (fx.work / "src" / "new.txt").write_text("partial\n")
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert (fx.work / "src" / "new.txt").read_text() == "target\n"
+    assert (fx.work / ".env").read_text() == "SEARXNG_SECRET=test\n"
+    assert fx.stash_list() == ""
+    assert "interrupted update" in result.stdout
+
+
+def test_tracked_changes_are_stashed_and_not_restored(
+    make_deploy: DeployFixture,
+) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    (fx.work / "README.md").write_text("local edit\n")
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert fx.head() == fx.target_head()
+    assert len(fx.stash_list().splitlines()) == 1
+    assert (fx.work / "README.md").read_text() == "v1\n"
+    assert "NOT restored automatically" in result.stdout
+
+
+def test_diverged_branch_aborts_before_build(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    (fx.work / "README.md").write_text("local commit\n")
+    fx.git(fx.work, "commit", "-qam", "local")
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update()
+    assert result.returncode != 0
+    assert "diverged" in result.stdout
+    assert "up -d --build" not in fx.docker_calls()
