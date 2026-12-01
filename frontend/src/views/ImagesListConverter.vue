@@ -180,7 +180,19 @@ async function handleConvert() {
 }
 
 function downloadResult() {
-  if (!imagesListData.value || !selectedFile.value) return
+  if (!imagesListData.value || !selectedFile.value || !result.value) return
+
+  const list = imagesListData.value as { components?: unknown }
+  const components = Array.isArray(list.components) ? list.components : []
+  for (const img of result.value.images) {
+    const component = components[img.index]
+    if (!component || typeof component !== 'object') continue
+    const value = (descriptions.value[img.index] ?? '').trim()
+    const target = component as Record<string, unknown>
+    if (value) target.description = value
+    else delete target.description
+  }
+
   const store = useSettingsStore()
   downloadJson(imagesListData.value, selectedFile.value.name.replace(/\.json$/, '') + '_images_list.json', store.jsonIndent)
 }

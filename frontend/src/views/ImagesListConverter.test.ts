@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountWithI18n } from '../tests/i18n'
 import ImagesListConverter from './ImagesListConverter.vue'
 import { ApiError } from '../api/client'
+import { downloadJson } from '../composables/useDownload'
 import type { ImagesListResponse } from '../types/api'
 
 const okResponse: ImagesListResponse = {
@@ -73,6 +74,10 @@ const convertMock = vi.fn()
 
 vi.mock('../api/images', () => ({
   convertImagesList: (file: File) => convertMock(file),
+}))
+
+vi.mock('../composables/useDownload', () => ({
+  downloadJson: vi.fn(),
 }))
 
 function mountConverter() {
@@ -249,37 +254,88 @@ describe('ImagesListConverter.vue', () => {
     expect(wrapper.find('.error-msg').text()).toContain('Network error')
   })
 
-  it('triggers JSON download when "Download image list" is clicked', async () => {
-    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake')
-    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-    const clickSpy = vi.fn()
-    const originalCreate = document.createElement.bind(document)
-    const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
-      if (tag === 'a') {
-        const anchor = originalCreate('a') as HTMLAnchorElement
-        vi.spyOn(anchor, 'click').mockImplementation(clickSpy as () => void)
-        return anchor
-      }
-      return originalCreate(tag)
-    })
+  it('downloads the converted images list', async () => {
+    const wrapper = await convertOk()
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+    expect(downloadJson).toHaveBeenCalledWith(okResponse.images_list, 'sbom_images_list.json', 4)
+  })
 
-    const wrapper = mountConverter()
-    await flushPromises()
-    const file = new File(['{}'], 'sbom.json', { type: 'application/json' })
-    await wrapper.findComponent({ name: 'FileUploadZone' }).vm.$emit('file-selected', file)
-    await flushPromises()
-    await wrapper.find('.toolbar button').trigger('click')
-    await flushPromises()
-
-    const buttons = wrapper.findAll('.toolbar button')
-    const downloadBtn = buttons.find((b) => b.text().includes('Download'))
-    expect(downloadBtn).toBeDefined()
+  it('writes trimmed descriptions at their component index', async () => {
+    const wrapper = await convertOk()
+    const inputs = wrapper.findAll('textarea.description-input')
+    await inputs[0].setValue('  Updated web server  ')
+    await inputs[1].setValue('Cache')
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
     await downloadBtn!.trigger('click')
 
-    expect(clickSpy).toHaveBeenCalled()
-    expect(createObjectURL).toHaveBeenCalled()
-    createObjectURL.mockRestore()
-    revokeObjectURL.mockRestore()
-    createSpy.mockRestore()
+    const payload = vi.mocked(downloadJson).mock.calls.at(-1)![0] as {
+      components: Array<Record<string, unknown>>
+    }
+    expect(payload.components[0].description).toBe('Updated web server')
+    expect(payload.components[0].name).toBe('nginx')
+    expect(payload.components[1].description).toBe('Cache')
+  })
+
+  it('deletes the description key when the field is cleared', async () => {
+    const wrapper = await convertOk()
+    await wrapper.findAll('textarea.description-input')[0].setValue('   ')
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+
+    const payload = vi.mocked(downloadJson).mock.calls.at(-1)![0] as {
+      components: Array<Record<string, unknown>>
+    }
+    expect('description' in payload.components[0]).toBe(false)
+    expect(payload.components[0].name).toBe('nginx')
+  })
+
+  it('downloads even while the completeness warning is visible', async () => {
+    const wrapper = await convertOk()
+    expect(wrapper.find('.completeness-warning').exists()).toBe(true)
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+    expect(downloadJson).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips images whose index has no matching component', async () => {
+    const response = completeResponse()
+    response.images.push({
+      index: 99,
+      name: 'ghost',
+      version: '1.0',
+      description: null,
+      missing_components: false,
+      missing_name: false,
+      missing_version: false,
+      missing_properties: false,
+      missing_description: true,
+      duplicates_removed: 0,
+    })
+    convertMock.mockResolvedValueOnce(response)
+    const wrapper = await convertOk()
+    await wrapper.findAll('textarea.description-input')[1].setValue('Ghost image')
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+    expect(downloadJson).toHaveBeenCalledTimes(1)
+    const payload = vi.mocked(downloadJson).mock.calls.at(-1)![0] as {
+      components: Array<Record<string, unknown>>
+    }
+    expect(payload.components).toHaveLength(1)
+    expect(payload.components[0].name).toBe('nginx')
+  })
+
+  it('produces the same payload on repeated downloads', async () => {
+    const wrapper = await convertOk()
+    await wrapper.findAll('textarea.description-input')[1].setValue('Cache')
+    const downloadBtn = wrapper.findAll('.toolbar button').find((b) => b.text().includes('Download'))
+    await downloadBtn!.trigger('click')
+    await downloadBtn!.trigger('click')
+    const calls = vi.mocked(downloadJson).mock.calls
+    expect(calls).toHaveLength(2)
+    const first = calls[0][0] as { components: Array<Record<string, unknown>> }
+    const second = calls[1][0] as { components: Array<Record<string, unknown>> }
+    expect(second.components[1].description).toBe('Cache')
+    expect(first.components[1].description).toBe(second.components[1].description)
   })
 })
