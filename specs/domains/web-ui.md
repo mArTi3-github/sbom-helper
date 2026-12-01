@@ -192,6 +192,8 @@ User                   Browser (Vue SPA)             API Layer
   |<----------------------|                           |
 ```
 
+The results table shows one editable `Description` field per image and a `Description field populated` status column. Descriptions present in the source SBOM are prefilled into the field; a whitespace-only value counts as missing. A warning is shown above the download button when any displayed completeness flag is set, including an empty description. The warning updates live as fields change and never disables download; `duplicates_removed` alone does not trigger the warning. On download, trimmed descriptions are written to the matching top-level component (matched by `index`), empty descriptions are removed rather than written as `""`, and no other component fields change.
+
 ### Logs
 
 ```

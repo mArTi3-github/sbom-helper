@@ -36,6 +36,7 @@
 | Change resolver error handling | `domains/purl-resolution.md`, `architecture/layers.md` |
 | Remove unresolved SBOM components | `contracts/api-contract.md`, `domains/purl-resolution.md`, `domains/web-ui.md` |
 | Convert SBOM to images list (container list) | `contracts/api-contract.md`, `domains/web-ui.md`, `architecture/layers.md` |
+| Add or edit image descriptions in the images list | `contracts/api-contract.md`, `domains/web-ui.md` |
 | Add async SBOM enrichment (background jobs) | `contracts/api-contract.md`, `architecture/layers.md` |
 | Change job manager configuration (TTL, queue) | `architecture/layers.md`, `domains/purl-resolution.md` |
 | Modify DB admin behavior (list, edit, CSV) | `architecture/layers.md`, `contracts/api-contract.md` |

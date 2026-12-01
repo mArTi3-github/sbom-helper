@@ -996,12 +996,15 @@ Convert a CycloneDX SBOM file into a machine-readable list of Docker container i
   "was_transformed": true,
   "images": [
     {
+      "index": 0,
       "name": "manager",
       "version": "3.0.0",
+      "description": "Веб-интерфейс управления продуктом",
       "missing_components": false,
       "missing_name": false,
       "missing_version": false,
       "missing_properties": false,
+      "missing_description": false,
       "duplicates_removed": 0
     }
   ],
@@ -1011,7 +1014,12 @@ Convert a CycloneDX SBOM file into a machine-readable list of Docker container i
 
 - `was_transformed` — boolean, whether the SBOM was modified (true = containers were promoted from nested levels, non-containers removed, or duplicate containers with the same `purl` were removed)
 - `images` — array of ImageInfo objects with completeness flags: `missing_components` (no nested components), `missing_name` (name empty/absent), `missing_version` (version empty/absent), `missing_properties` (properties empty/absent), `duplicates_removed` (how many additional copies of this image with the same `purl` were removed)
+- `index` — zero-based position of the component in `images_list.components`; stable for the response and used by the UI to merge edited descriptions
+- `description` — the component's trimmed `description`, or `null` when it is absent, empty, whitespace-only, or not a string
+- `missing_description` — `true` when `description` is `null`
 - `images_list` — the resulting CycloneDX document with only `type=container` components at the top level, deduplicated by `purl`
+
+These fields are additive: existing fields and their semantics are unchanged, so existing consumers are unaffected.
 
 #### Error Response (400) — invalid JSON
 
