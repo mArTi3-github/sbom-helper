@@ -43,6 +43,32 @@ const okResponse: ImagesListResponse = {
   },
 }
 
+function completeResponse(): ImagesListResponse {
+  return {
+    was_transformed: false,
+    images: [
+      {
+        index: 0,
+        name: 'nginx',
+        version: '1.25.0',
+        description: 'Web server',
+        missing_components: false,
+        missing_name: false,
+        missing_version: false,
+        missing_properties: false,
+        missing_description: false,
+        duplicates_removed: 0,
+      },
+    ],
+    images_list: {
+      bomFormat: 'CycloneDX',
+      components: [
+        { type: 'container', name: 'nginx', version: '1.25.0', description: 'Web server' },
+      ],
+    },
+  }
+}
+
 const convertMock = vi.fn()
 
 vi.mock('../api/images', () => ({
@@ -159,6 +185,42 @@ describe('ImagesListConverter.vue', () => {
     expect(rows[1].find('.description-status').text()).toBe('\u2713')
     await input.setValue('   ')
     expect(rows[1].find('.description-status').text()).toBe('\u2717')
+  })
+
+  it('does not warn when every field is filled', async () => {
+    convertMock.mockResolvedValueOnce(completeResponse())
+    const wrapper = await convertOk()
+    expect(wrapper.find('.completeness-warning').exists()).toBe(false)
+  })
+
+  it('warns about a missing version even when description is filled', async () => {
+    const response = completeResponse()
+    response.images[0].missing_version = true
+    convertMock.mockResolvedValueOnce(response)
+    const wrapper = await convertOk()
+    const warning = wrapper.find('.completeness-warning')
+    expect(warning.exists()).toBe(true)
+    expect(warning.text()).toContain('version')
+    expect(warning.text()).toContain('1 of 1')
+  })
+
+  it('removes the warning live when the missing description is filled', async () => {
+    const response = completeResponse()
+    response.images[0].description = null
+    response.images[0].missing_description = true
+    convertMock.mockResolvedValueOnce(response)
+    const wrapper = await convertOk()
+    expect(wrapper.find('.completeness-warning').text()).toContain('description')
+    await wrapper.find('textarea.description-input').setValue('Web server')
+    expect(wrapper.find('.completeness-warning').exists()).toBe(false)
+  })
+
+  it('does not warn for duplicates removed alone', async () => {
+    const response = completeResponse()
+    response.images[0].duplicates_removed = 3
+    convertMock.mockResolvedValueOnce(response)
+    const wrapper = await convertOk()
+    expect(wrapper.find('.completeness-warning').exists()).toBe(false)
   })
 
   it('shows API error message on ApiError', async () => {

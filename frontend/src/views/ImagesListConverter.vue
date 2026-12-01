@@ -24,6 +24,13 @@
           &#10003; {{ t('imagesListConverter.noTransformation') }}
         </span>
       </div>
+      <div v-if="deficiencyFields.length > 0" class="completeness-warning" role="status">
+        {{ t('imagesListConverter.deficiencies', {
+          fields: deficiencyFields.join(', '),
+          count: affectedCount,
+          total: result.images.length,
+        }) }}
+      </div>
       <div class="toolbar">
         <button class="btn btn-primary" @click="downloadResult">{{ t('imagesListConverter.downloadList') }}</button>
       </div>
@@ -88,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FileUploadZone from '../components/FileUploadZone.vue'
 import { convertImagesList } from '../api/images'
@@ -110,6 +117,30 @@ const descriptions = ref<Record<number, string>>({})
 function isDescriptionFilled(img: ImageItem): boolean {
   return (descriptions.value[img.index] ?? '').trim() !== ''
 }
+
+const deficiencyFields = computed<string[]>(() => {
+  if (!result.value) return []
+  const images = result.value.images
+  const fields: string[] = []
+  if (images.some((img) => img.missing_components)) fields.push(t('imagesListConverter.fieldComponents'))
+  if (images.some((img) => img.missing_name)) fields.push(t('imagesListConverter.fieldName'))
+  if (images.some((img) => img.missing_version)) fields.push(t('imagesListConverter.fieldVersion'))
+  if (images.some((img) => img.missing_properties)) fields.push(t('imagesListConverter.fieldProperties'))
+  if (images.some((img) => !isDescriptionFilled(img))) fields.push(t('imagesListConverter.fieldDescription'))
+  return fields
+})
+
+const affectedCount = computed<number>(() => {
+  if (!result.value) return 0
+  return result.value.images.filter(
+    (img) =>
+      img.missing_components ||
+      img.missing_name ||
+      img.missing_version ||
+      img.missing_properties ||
+      !isDescriptionFilled(img),
+  ).length
+})
 
 function onFileSelected(file: File) {
   selectedFile.value = file
@@ -215,6 +246,15 @@ h1 {
 
 .status-transformed {
   border-left: 4px solid var(--color-warning);
+}
+
+.completeness-warning {
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--border-radius);
+  color: var(--color-warning);
+  padding: 0.75rem 1rem;
+  margin-top: 1rem;
 }
 
 .table-wrapper {

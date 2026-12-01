@@ -274,7 +274,13 @@
     "descriptionPopulated": "Заполнено поле Description",
     "descriptionFor": "Описание образа {name}",
     "duplicatesRemoved": "Удалено дублей",
-    "downloadList": "Скачать список образов"
+    "downloadList": "Скачать список образов",
+    "deficiencies": "Незаполненные поля: {fields}. Образов с замечаниями: {count} из {total}.",
+    "fieldComponents": "компоненты",
+    "fieldName": "имя",
+    "fieldVersion": "версия",
+    "fieldProperties": "Properties",
+    "fieldDescription": "описание"
   },
   "dbAdmin": {
     "title": "Управлять БД",

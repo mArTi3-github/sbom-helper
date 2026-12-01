@@ -274,7 +274,13 @@
     "descriptionPopulated": "Description field populated",
     "descriptionFor": "Description for image {name}",
     "duplicatesRemoved": "Duplicates removed",
-    "downloadList": "Download image list"
+    "downloadList": "Download image list",
+    "deficiencies": "Unfilled fields: {fields}. Images with issues: {count} of {total}.",
+    "fieldComponents": "components",
+    "fieldName": "name",
+    "fieldVersion": "version",
+    "fieldProperties": "Properties",
+    "fieldDescription": "description"
   },
   "dbAdmin": {
     "title": "Manage Database",
