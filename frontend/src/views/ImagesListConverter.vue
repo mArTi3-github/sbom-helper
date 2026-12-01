@@ -36,6 +36,16 @@
       </div>
       <div class="table-wrapper">
         <table>
+          <colgroup>
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+            <col />
+          </colgroup>
           <thead>
             <tr>
               <th>{{ t('imagesListConverter.imageName') }}</th>
@@ -269,12 +279,23 @@ h1 {
 table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
+  min-width: 1040px;
   margin-top: 1rem;
   background: var(--color-card-bg);
   border-radius: var(--border-radius-lg);
   overflow: hidden;
   box-shadow: var(--color-card-shadow);
 }
+
+col:nth-child(1) { width: 24%; }
+col:nth-child(2) { width: 8%; }
+col:nth-child(3) { width: 9%; }
+col:nth-child(4) { width: 9%; }
+col:nth-child(5) { width: 9%; }
+col:nth-child(6) { width: 24%; }
+col:nth-child(7) { width: 8%; }
+col:nth-child(8) { width: 9%; }
 
 th {
   background: var(--color-table-header-bg);
@@ -284,14 +305,14 @@ th {
 }
 
 th, td {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem;
   text-align: left;
   border-bottom: 1px solid var(--color-row-border);
+  overflow-wrap: break-word;
 }
 
 .description-input {
   width: 100%;
-  min-width: 220px;
   resize: vertical;
   font: inherit;
   padding: 0.4rem 0.5rem;
