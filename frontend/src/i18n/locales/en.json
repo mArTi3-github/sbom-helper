@@ -270,6 +270,9 @@
     "componentsPopulated": "Components populated",
     "namePopulated": "Name field populated",
     "propertiesPopulated": "Properties populated",
+    "description": "Description",
+    "descriptionPopulated": "Description field populated",
+    "descriptionFor": "Description for image {name}",
     "duplicatesRemoved": "Duplicates removed",
     "downloadList": "Download image list"
   },

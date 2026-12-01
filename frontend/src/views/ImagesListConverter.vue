@@ -36,6 +36,8 @@
               <th>{{ t('imagesListConverter.componentsPopulated') }}</th>
               <th>{{ t('imagesListConverter.namePopulated') }}</th>
               <th>{{ t('imagesListConverter.propertiesPopulated') }}</th>
+              <th>{{ t('imagesListConverter.description') }}</th>
+              <th>{{ t('imagesListConverter.descriptionPopulated') }}</th>
               <th>{{ t('imagesListConverter.duplicatesRemoved') }}</th>
             </tr>
           </thead>
@@ -63,6 +65,19 @@
                   {{ img.missing_properties ? '\u2717' : '\u2713' }}
                 </span>
               </td>
+              <td>
+                <textarea
+                  v-model="descriptions[img.index]"
+                  class="description-input"
+                  rows="2"
+                  :aria-label="t('imagesListConverter.descriptionFor', { name: img.name || '—' })"
+                ></textarea>
+              </td>
+              <td class="description-status">
+                <span :class="isDescriptionFilled(img) ? 'flag-ok' : 'flag-present'">
+                  {{ isDescriptionFilled(img) ? '\u2713' : '\u2717' }}
+                </span>
+              </td>
               <td>{{ img.duplicates_removed > 0 ? img.duplicates_removed : '—' }}</td>
             </tr>
           </tbody>
@@ -80,7 +95,7 @@ import { convertImagesList } from '../api/images'
 import { ApiError } from '../api/client'
 import { useSettingsStore } from '../stores/useSettingsStore'
 import { downloadJson } from '../composables/useDownload'
-import type { ImagesListResponse } from '../types/api'
+import type { ImageItem, ImagesListResponse } from '../types/api'
 
 const { t } = useI18n()
 
@@ -90,11 +105,18 @@ const error = ref<string | null>(null)
 const result = ref<ImagesListResponse | null>(null)
 const imagesListData = ref<unknown>(null)
 
+const descriptions = ref<Record<number, string>>({})
+
+function isDescriptionFilled(img: ImageItem): boolean {
+  return (descriptions.value[img.index] ?? '').trim() !== ''
+}
+
 function onFileSelected(file: File) {
   selectedFile.value = file
   error.value = null
   result.value = null
   imagesListData.value = null
+  descriptions.value = {}
 }
 
 async function handleConvert() {
@@ -103,12 +125,16 @@ async function handleConvert() {
   error.value = null
   result.value = null
   imagesListData.value = null
+  descriptions.value = {}
   loading.value = true
 
   try {
     const res = await convertImagesList(selectedFile.value)
     result.value = res
     imagesListData.value = res.images_list
+    descriptions.value = Object.fromEntries(
+      res.images.map((img) => [img.index, img.description ?? '']),
+    )
   } catch (e: unknown) {
     if (e instanceof ApiError) {
       error.value = t('errors.' + e.error, e.data)
@@ -216,6 +242,18 @@ th, td {
   padding: 0.75rem 1rem;
   text-align: left;
   border-bottom: 1px solid var(--color-row-border);
+}
+
+.description-input {
+  width: 100%;
+  min-width: 220px;
+  resize: vertical;
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--border-radius);
+  background: var(--color-card-bg);
+  color: inherit;
 }
 
 .flag-present {

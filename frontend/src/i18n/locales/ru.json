@@ -270,6 +270,9 @@
     "componentsPopulated": "Заполнены компоненты",
     "namePopulated": "Заполнено поле name",
     "propertiesPopulated": "Заполнено поле Properties",
+    "description": "Описание",
+    "descriptionPopulated": "Заполнено поле Description",
+    "descriptionFor": "Описание образа {name}",
     "duplicatesRemoved": "Удалено дублей",
     "downloadList": "Скачать список образов"
   },

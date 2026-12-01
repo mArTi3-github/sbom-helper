@@ -10,25 +10,37 @@ const okResponse: ImagesListResponse = {
   was_transformed: false,
   images: [
     {
+      index: 0,
       name: 'nginx',
       version: '1.25.0',
+      description: 'Web server',
       missing_components: false,
       missing_name: false,
       missing_version: false,
       missing_properties: false,
+      missing_description: false,
       duplicates_removed: 0,
     },
     {
+      index: 1,
       name: 'redis',
       version: null,
+      description: null,
       missing_components: true,
       missing_name: false,
       missing_version: true,
       missing_properties: false,
+      missing_description: true,
       duplicates_removed: 0,
     },
   ],
-  images_list: { images: [{ name: 'nginx', version: '1.25.0' }] },
+  images_list: {
+    bomFormat: 'CycloneDX',
+    components: [
+      { type: 'container', name: 'nginx', version: '1.25.0', description: 'Web server' },
+      { type: 'container', name: 'redis' },
+    ],
+  },
 }
 
 const convertMock = vi.fn()
@@ -41,11 +53,22 @@ function mountConverter() {
   return mountWithI18n(ImagesListConverter)
 }
 
+async function convertOk() {
+  const wrapper = mountConverter()
+  await flushPromises()
+  const file = new File(['{}'], 'sbom.json', { type: 'application/json' })
+  await wrapper.findComponent({ name: 'FileUploadZone' }).vm.$emit('file-selected', file)
+  await flushPromises()
+  await wrapper.find('.toolbar button').trigger('click')
+  await flushPromises()
+  return wrapper
+}
+
 describe('ImagesListConverter.vue', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
-    convertMock.mockResolvedValue(okResponse)
+    convertMock.mockImplementation(() => Promise.resolve(structuredClone(okResponse)))
   })
 
   it('renders initial empty state with disabled Convert button', async () => {
@@ -115,6 +138,27 @@ describe('ImagesListConverter.vue', () => {
     expect(rows[0].text()).toContain('nginx')
     expect(rows[0].text()).toContain('1.25.0')
     expect(rows[1].text()).toContain('redis')
+  })
+
+  it('renders editable descriptions prefilled from the response', async () => {
+    const wrapper = await convertOk()
+    const inputs = wrapper.findAll('textarea.description-input')
+    expect(inputs).toHaveLength(2)
+    expect((inputs[0].element as HTMLTextAreaElement).value).toBe('Web server')
+    expect((inputs[1].element as HTMLTextAreaElement).value).toBe('')
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows[0].find('.description-status').text()).toBe('\u2713')
+    expect(rows[1].find('.description-status').text()).toBe('\u2717')
+  })
+
+  it('toggles the description status as the user types', async () => {
+    const wrapper = await convertOk()
+    const rows = wrapper.findAll('tbody tr')
+    const input = wrapper.findAll('textarea.description-input')[1]
+    await input.setValue('Cache')
+    expect(rows[1].find('.description-status').text()).toBe('\u2713')
+    await input.setValue('   ')
+    expect(rows[1].find('.description-status').text()).toBe('\u2717')
   })
 
   it('shows API error message on ApiError', async () => {

@@ -114,12 +114,15 @@ export interface SettingsUpdate {
 }
 
 export interface ImageItem {
+  index: number
   name: string | null
   version: string | null
+  description: string | null
   missing_components: boolean
   missing_name: boolean
   missing_version: boolean
   missing_properties: boolean
+  missing_description: boolean
   duplicates_removed: number
 }
 
