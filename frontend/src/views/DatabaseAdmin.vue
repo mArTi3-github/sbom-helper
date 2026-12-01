@@ -1,5 +1,5 @@
 <template>
-  <div class="db-admin">
+  <div class="db-admin page-container">
     <h1>{{ t('dbAdmin.title') }}</h1>
     <p class="subtitle">{{ t('dbAdmin.subtitle') }}</p>
 
@@ -20,7 +20,6 @@ const { t } = useI18n()
 </script>
 
 <style scoped>
-.db-admin { max-width: 1400px; margin: 0 auto; padding: 2rem 1rem; flex: 1; }
 h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
 .subtitle { color: var(--color-muted); margin-bottom: 1.5rem; }
 </style>

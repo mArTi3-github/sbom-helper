@@ -30,8 +30,6 @@ watch(locale, (lang) => {
   flex-direction: column;
 }
 .container {
-  margin: 0 auto;
-  padding: 2rem 1rem;
   flex: 1;
   width: 100%;
 }

@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container page-container">
     <h1>{{ t('sbomFixer.title') }}</h1>
     <p class="subtitle">{{ t('sbomFixer.subtitle') }}</p>
 
@@ -871,13 +871,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.container {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
-  flex: 1;
-}
-
 h1 {
   font-size: 1.5rem;
   margin-bottom: 0.25rem;

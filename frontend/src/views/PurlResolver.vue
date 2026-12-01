@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container page-container">
     <h1>{{ t('purlResolver.title') }}</h1>
     <p class="subtitle">{{ t('purlResolver.subtitle') }}</p>
 
@@ -171,13 +171,6 @@ async function handleResolve() {
 </script>
 
 <style scoped>
-.container {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
-  flex: 1;
-}
-
 h1 {
   font-size: 1.5rem;
   margin-bottom: 0.25rem;

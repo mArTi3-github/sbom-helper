@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container page-container">
     <h1>{{ t('sbomUpdater.title') }}</h1>
     <p class="subtitle">{{ t('sbomUpdater.subtitle') }}</p>
 
@@ -382,13 +382,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.container {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
-  flex: 1;
-}
-
 h1 {
   font-size: 1.5rem;
   margin-bottom: 0.25rem;

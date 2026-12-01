@@ -110,6 +110,17 @@ a:hover {
   box-shadow: var(--color-card-shadow);
 }
 
+.page-container {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.page-container--narrow {
+  max-width: 720px;
+}
+
 .card-title {
   font-size: 0.75rem;
   text-transform: uppercase;

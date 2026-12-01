@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="logs-page">
+  <div class="logs-page page-container">
     <header class="logs-header">
       <div>
         <h1 class="logs-title">{{ t('logs.title') }}</h1>
@@ -408,8 +408,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .logs-page {
-  max-width: 1280px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

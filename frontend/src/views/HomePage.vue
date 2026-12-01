@@ -14,7 +14,7 @@ const sections = [
 </script>
 
 <template>
-  <div class="home-page">
+  <div class="home-page page-container">
     <section class="hero">
       <h1 class="hero-title">{{ t('common.appTitle') }}</h1>
       <p class="hero-subtitle">{{ t('home.subtitle') }}</p>
@@ -36,11 +36,6 @@ const sections = [
 </template>
 
 <style scoped>
-.home-page {
-  max-width: 960px;
-  margin: 0 auto;
-}
-
 .hero {
   text-align: center;
   padding: 3rem 1rem 2rem;
@@ -74,7 +69,9 @@ const sections = [
   flex-wrap: wrap;
   gap: 1.25rem;
   justify-content: center;
-  padding: 0 1rem 3rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 0 3rem;
 }
 
 .tile {
