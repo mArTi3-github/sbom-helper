@@ -5,12 +5,15 @@ from dataclasses import dataclass, field
 
 @dataclass
 class ImageInfo:
+    index: int
     name: str | None
     version: str | None
     missing_components: bool = False
     missing_name: bool = False
     missing_version: bool = False
     missing_properties: bool = False
+    description: str | None = None
+    missing_description: bool = False
     duplicates_removed: int = 0
 
 
@@ -101,18 +104,27 @@ class ImagesListConverter:
         if dup_counts is None:
             dup_counts = {}
         images: list[ImageInfo] = []
-        for comp in components:
+        for index, comp in enumerate(components):
             name = comp.get("name")
             version = comp.get("version")
             purl = comp.get("purl")
+            raw_description = comp.get("description")
+            description = (
+                raw_description.strip()
+                if isinstance(raw_description, str) and raw_description.strip()
+                else None
+            )
             dr = dup_counts.get(purl, 0) if isinstance(purl, str) else 0
             info = ImageInfo(
+                index=index,
                 name=name if isinstance(name, str) and name else None,
                 version=version if isinstance(version, str) and version else None,
                 missing_name=not (isinstance(name, str) and name),
                 missing_version=not (isinstance(version, str) and version),
                 missing_components=not cls._has_subcomponents(comp),
                 missing_properties=not cls._has_properties(comp),
+                description=description,
+                missing_description=description is None,
                 duplicates_removed=dr,
             )
             images.append(info)

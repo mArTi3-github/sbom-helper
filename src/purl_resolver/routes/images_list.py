@@ -48,12 +48,15 @@ async def convert_images_list(
             "was_transformed": result.was_transformed,
             "images": [
                 {
+                    "index": img.index,
                     "name": img.name,
                     "version": img.version,
                     "missing_components": img.missing_components,
                     "missing_name": img.missing_name,
                     "missing_version": img.missing_version,
                     "missing_properties": img.missing_properties,
+                    "description": img.description,
+                    "missing_description": img.missing_description,
                     "duplicates_removed": img.duplicates_removed,
                 }
                 for img in result.images

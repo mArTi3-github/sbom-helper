@@ -464,6 +464,134 @@ class TestImagesListConverter:
         result = ImagesListConverter.convert(sbom)
         assert result.images[0].missing_properties is True
 
+    def test_description_and_index_for_images(self) -> None:
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {
+                    "type": "container",
+                    "name": "manager",
+                    "version": "3.0.0",
+                    "description": "Веб-интерфейс управления",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                },
+                {
+                    "type": "container",
+                    "name": "worker",
+                    "version": "3.0.0",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                },
+            ],
+        }
+        result = ImagesListConverter.convert(sbom)
+        assert [img.index for img in result.images] == [0, 1]
+        assert result.images[0].description == "Веб-интерфейс управления"
+        assert result.images[0].missing_description is False
+        assert result.images[1].description is None
+        assert result.images[1].missing_description is True
+
+    @pytest.mark.parametrize("description", [None, "", "   ", 123])
+    def test_missing_description_for_blank_or_non_string(self, description: object) -> None:
+        component = {
+            "type": "container",
+            "name": "web",
+            "version": "1.0",
+            "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+        }
+        if description is not None:
+            component["description"] = description
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [component],
+        }
+        result = ImagesListConverter.convert(sbom)
+        assert result.images[0].description is None
+        assert result.images[0].missing_description is True
+
+    def test_description_is_trimmed(self) -> None:
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {
+                    "type": "container",
+                    "name": "web",
+                    "version": "1.0",
+                    "description": "  Веб-интерфейс  ",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                }
+            ],
+        }
+        result = ImagesListConverter.convert(sbom)
+        assert result.images[0].description == "Веб-интерфейс"
+
+    def test_index_matches_final_components_after_promotion(self) -> None:
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {
+                    "type": "application",
+                    "name": "app",
+                    "version": "1.0",
+                    "components": [
+                        {
+                            "type": "container",
+                            "name": "gateway",
+                            "version": "2.0",
+                            "description": "Шлюз",
+                            "properties": [{"name": "GOST:attack_surface", "value": "yes"}],
+                        }
+                    ],
+                },
+                {
+                    "type": "container",
+                    "name": "db",
+                    "version": "14",
+                    "description": "База данных",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                },
+            ],
+        }
+        result = ImagesListConverter.convert(sbom)
+        components = result.images_list["components"]
+        assert [comp["name"] for comp in components] == ["gateway", "db"]
+        assert [img.index for img in result.images] == [0, 1]
+        assert result.images[0].description == "Шлюз"
+        assert result.images[1].description == "База данных"
+
+    def test_index_with_non_deduped_images_without_purl(self) -> None:
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {
+                    "type": "container",
+                    "name": "web",
+                    "version": "1.0",
+                    "description": "Первый",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                },
+                {
+                    "type": "container",
+                    "name": "web",
+                    "version": "1.0",
+                    "description": "Второй",
+                    "properties": [{"name": "GOST:attack_surface", "value": "no"}],
+                },
+            ],
+        }
+        result = ImagesListConverter.convert(sbom)
+        assert [img.index for img in result.images] == [0, 1]
+        assert [img.description for img in result.images] == ["Первый", "Второй"]
+
 
 class TestImagesListConverterAPI:
     @pytest.fixture
@@ -545,3 +673,28 @@ class TestImagesListConverterAPI:
             assert "missing_properties" in img
             assert "duplicates_removed" in img
             assert isinstance(img["duplicates_removed"], int)
+            assert isinstance(img["index"], int)
+            assert "description" in img
+            assert "missing_description" in img
+            assert isinstance(img["missing_description"], bool)
+
+    def test_convert_response_includes_description(self, client: TestClient) -> None:
+        sbom = {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "version": 1,
+            "components": [
+                {"type": "container", "name": "web", "version": "1.0",
+                 "description": "Веб-интерфейс",
+                 "properties": [{"name": "GOST:attack_surface", "value": "no"}]}
+            ],
+        }
+        response = client.post(
+            "/api/v1/convert/images-list",
+            files={"file": ("test.json", json.dumps(sbom), "application/json")},
+        )
+        assert response.status_code == 200
+        img = response.json()["images"][0]
+        assert img["index"] == 0
+        assert img["description"] == "Веб-интерфейс"
+        assert img["missing_description"] is False
