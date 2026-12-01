@@ -367,6 +367,16 @@ User                   Browser (Vue SPA)             API Layer
 - The page uses no authentication, matching the internal API, and is intended for the trusted network.
 - The Logs page shows the `app` process only; `db` and `searxng` logs are absent until the cross-container log pipeline (session C). A multi-worker deployment would show only the worker that accepted the stream.
 
+### Page Layout
+
+- Every page uses the shared `.page-container` (`max-width: 1400px`, `padding: 2rem 1rem`) defined in `frontend/src/assets/main.css`
+- Settings uses `.page-container--narrow` (`max-width: 720px`)
+- The Home page uses the wide container, but its `.tiles-grid` is capped at `1200px` and tiles at `360px`
+- `App.vue` supplies a full-width `<main>` with `flex: 1` and no page padding
+- The 404 page uses the narrow container
+- The Images List table uses `table-layout: fixed`, percentage column widths, `min-width: 1040px`, and a horizontally scrollable wrapper, so it fits at 1280 px and scrolls only on narrower screens
+- The description textarea has no fixed minimum width
+
 ### Global
 
 - All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, DB Admin, and a right-side utility group with Logs followed by Settings; Logs is not part of the business sections

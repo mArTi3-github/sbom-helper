@@ -7,6 +7,7 @@
 | Add a new API endpoint | `contracts/api-contract.md`, `architecture/layers.md` |
 | Change the resolution logic | `domains/purl-resolution.md` |
 | Modify the web UI | `domains/web-ui.md` |
+| Change page width, shared page container, or wide table layout | `domains/web-ui.md` |
 | Change error handling strategy | `domains/purl-resolution.md`, `contracts/api-contract.md` |
 | Add configuration parameter | `domains/purl-resolution.md` |
 | Remove GitHub token functionality (deleted feature) | `domains/purl-resolution.md`, `contracts/api-contract.md`, `domains/web-ui.md` (already updated) |
