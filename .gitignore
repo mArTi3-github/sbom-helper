@@ -10,7 +10,6 @@ openspec/specs/
 .misc/addictional_materials/
 data/
 .misc/\[old]/
-docker-compose.override.yml
 .superpowers/
 .misc/architechture_analysis_results/
 backups/
