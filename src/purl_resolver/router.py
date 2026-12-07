@@ -11,6 +11,7 @@ from .routes.logs import router as logs_router
 from .routes.resolve import router as resolve_router
 from .routes.sbom_fix import router as sbom_fix_router
 from .routes.settings import router as settings_router
+from .routes.version import router as version_router
 
 router = APIRouter()
 
@@ -22,6 +23,7 @@ router.include_router(images_list_router)
 router.include_router(ignore_patterns_router)
 router.include_router(sbom_fix_router)
 router.include_router(logs_router)
+router.include_router(version_router)
 
 
 @router.get("/health")

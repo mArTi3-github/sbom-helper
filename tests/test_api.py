@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.staticfiles import StaticFiles
 
 from purl_resolver.resolver.interface import Resolution
 from purl_resolver.router import router
@@ -44,6 +45,34 @@ class TestHealth:
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json() == {"status": "ok"}
+
+
+class TestVersion:
+    def test_version_returns_version(self, client: TestClient, monkeypatch) -> None:
+        monkeypatch.delenv("SBOM_GIT_SHA", raising=False)
+        monkeypatch.delenv("SBOM_BUILD_DATE", raising=False)
+        response = client.get("/api/v1/version")
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {"version", "git_sha", "build_date"}
+        assert isinstance(data["version"], str) and data["version"]
+        assert data["git_sha"] is None
+        assert data["build_date"] is None
+
+    def test_version_includes_build_metadata(self, client: TestClient, monkeypatch) -> None:
+        monkeypatch.setenv("SBOM_GIT_SHA", "abc1234")
+        monkeypatch.setenv("SBOM_BUILD_DATE", "2026-12-07T00:00:00Z")
+        data = client.get("/api/v1/version").json()
+        assert data["git_sha"] == "abc1234"
+        assert data["build_date"] == "2026-12-07T00:00:00Z"
+
+    def test_version_not_shadowed_by_spa_mount(self, tmp_path: Path) -> None:
+        (tmp_path / "index.html").write_text("ok", encoding="utf-8")
+        app = FastAPI()
+        app.include_router(router)
+        app.mount("/", StaticFiles(directory=str(tmp_path), html=True), name="spa")
+        with TestClient(app) as client:
+            assert client.get("/api/v1/version").status_code == 200
 
 
 class TestResolveBatch:
