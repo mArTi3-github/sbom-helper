@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import httpx
 import pytest
 
-from purl_resolver.resolver.ecosystems import _API_URL, EcosystemsResolver
+from purl_resolver.resolver.ecosystems import EcosystemsResolver
 from purl_resolver.resolver.interface import Resolution
 from purl_resolver.resolver.retry import RetryConfig
+from tests.e2e.support import ecosystems_api_key
 
 pytestmark = pytest.mark.e2e
 
@@ -22,27 +22,11 @@ def _skip_if_unavailable(result: Resolution) -> None:
             pytest.skip(f"ecosyste.ms unavailable, skipping e2e: {warning}")
 
 
-@pytest.fixture(scope="module", autouse=True)
-def _require_network() -> None:
-    try:
-        response = httpx.get(
-            _API_URL,
-            params={"purl": "pkg:pypi/requests"},
-            timeout=10.0,
-            headers={"User-Agent": "sbom-helper-tests/0.1.0"},
-        )
-    except httpx.HTTPError as exc:
-        pytest.skip(f"ecosyste.ms unreachable, skipping e2e: {exc}")
-    if response.status_code != 200:
-        pytest.skip(
-            f"ecosyste.ms unavailable (HTTP {response.status_code}), skipping e2e"
-        )
-
-
 def _resolver() -> EcosystemsResolver:
     return EcosystemsResolver(
-        timeout=10.0,
-        retry_config=RetryConfig(max_attempts=1, base_cooldown_seconds=1.0),
+        api_key=ecosystems_api_key(),
+        timeout=15.0,
+        retry_config=RetryConfig(max_attempts=3, base_cooldown_seconds=1.0),
     )
 
 
