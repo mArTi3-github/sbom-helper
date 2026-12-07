@@ -19,7 +19,7 @@ watch(locale, (lang) => {
       <router-view />
     </main>
     <footer class="app-footer">
-      {{ t('common.githubPrefix') }}<a href="https://github.com/mArTi3-github/sbom-helper" target="_blank" rel="noopener noreferrer">sbom-helper</a><span class="app-footer-sep"> · </span><AppVersion />
+      {{ t('common.githubPrefix') }}<a href="https://github.com/mArTi3-github/sbom-helper" target="_blank" rel="noopener noreferrer">sbom-helper</a><AppVersion />
     </footer>
   </div>
 </template>

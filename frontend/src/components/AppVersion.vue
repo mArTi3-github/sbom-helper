@@ -21,7 +21,7 @@ function shortSha(sha: string): string {
 
 <template>
   <span v-if="info" class="app-version" :title="t('common.appVersion')">
-    <span class="app-version-core">v{{ info.version }}</span>
+    <span class="app-version-sep"> · </span><span class="app-version-core">v{{ info.version }}</span>
     <span v-if="info.git_sha" class="app-version-sha"> · {{ shortSha(info.git_sha) }}</span>
     <span v-if="info.build_date" class="app-version-date"> · {{ info.build_date.slice(0, 10) }}</span>
   </span>
