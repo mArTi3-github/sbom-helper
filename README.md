@@ -284,22 +284,17 @@ The `searxng` service is not exposed outside the compose network and has no publ
 - Configurable caching of failed resolution/validation attempts
 - Version information display in the web UI
 
-## Dev Stand Deployment
+## Rebuilding after source changes
 
-After making changes to `frontend/` or `src/`:
+The runtime image contains both the backend and the built frontend. After
+changing `src/` or `frontend/`, rebuild and restart the stack:
 
 ```bash
-# 1. Rebuild the frontend
-cd frontend && npm run build && cd ..
-
-# 2. If pyproject.toml dependencies changed, rebuild the container:
-docker compose build --no-cache
-
-# 3. Restart the container:
-docker compose up -d
+docker compose up -d --build
 ```
 
-Steps 1 and 3 are sufficient for frontend-only or Python source changes (the `src/` directory is mounted as a volume in dev mode).
+`frontend/` is compiled inside the image, so no separate frontend build is
+required. `scripts/update.sh` performs the same rebuild for deployed instances.
 
 ## Specs
 
