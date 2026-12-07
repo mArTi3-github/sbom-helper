@@ -17,7 +17,8 @@
     "pageNotFound": "Page not found",
     "goHome": "Go to Home",
     "noData": "No data",
-    "githubPrefix": "GitHub: "
+    "githubPrefix": "GitHub: ",
+    "appVersion": "Application version"
   },
   "nav": {
     "purlResolver": "Resolve PURL",

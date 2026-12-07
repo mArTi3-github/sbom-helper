@@ -3,6 +3,7 @@ import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from './composables/useTheme'
 import AppNav from './components/AppNav.vue'
+import AppVersion from './components/AppVersion.vue'
 const { t, locale } = useI18n()
 useTheme()
 
@@ -18,7 +19,7 @@ watch(locale, (lang) => {
       <router-view />
     </main>
     <footer class="app-footer">
-      {{ t('common.githubPrefix') }}<a href="https://github.com/mArTi3-github/sbom-helper" target="_blank" rel="noopener noreferrer">sbom-helper</a>
+      {{ t('common.githubPrefix') }}<a href="https://github.com/mArTi3-github/sbom-helper" target="_blank" rel="noopener noreferrer">sbom-helper</a><span class="app-footer-sep"> · </span><AppVersion />
     </footer>
   </div>
 </template>

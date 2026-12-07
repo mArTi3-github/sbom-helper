@@ -17,7 +17,8 @@
     "pageNotFound": "Страница не найдена",
     "goHome": "На главную",
     "noData": "Нет данных",
-    "githubPrefix": "GitHub: "
+    "githubPrefix": "GitHub: ",
+    "appVersion": "Версия приложения"
   },
   "nav": {
     "purlResolver": "Найти ссылку для PURL",
