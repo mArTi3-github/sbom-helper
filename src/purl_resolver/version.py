@@ -6,17 +6,33 @@ import pathlib
 import tomllib
 from functools import lru_cache
 
-_PYPROJECT_PATH = pathlib.Path(__file__).resolve().parents[2] / "pyproject.toml"
+
+def _resolve_pyproject_path(
+    package_file: pathlib.Path, cwd: pathlib.Path
+) -> pathlib.Path | None:
+    candidates = (
+        package_file.resolve().parents[2] / "pyproject.toml",
+        cwd / "pyproject.toml",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+_PYPROJECT_PATH = _resolve_pyproject_path(pathlib.Path(__file__), pathlib.Path.cwd())
 
 
 @lru_cache(maxsize=1)
 def get_app_version() -> str:
-    try:
-        with _PYPROJECT_PATH.open("rb") as handle:
-            data = tomllib.load(handle)
-        return data["project"]["version"]
-    except (OSError, KeyError, tomllib.TOMLDecodeError):
-        return importlib.metadata.version("sbom-helper")
+    if _PYPROJECT_PATH is not None:
+        try:
+            with _PYPROJECT_PATH.open("rb") as handle:
+                data = tomllib.load(handle)
+            return data["project"]["version"]
+        except (OSError, KeyError, tomllib.TOMLDecodeError):
+            pass
+    return importlib.metadata.version("sbom-helper")
 
 
 def _env_or_none(name: str) -> str | None:

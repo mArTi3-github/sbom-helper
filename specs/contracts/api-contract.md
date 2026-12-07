@@ -189,7 +189,7 @@ Return the application version and the build metadata of the running image. Publ
 }
 ```
 
-- `version`: string — `[project] version` from `pyproject.toml`; `1.0.0` is the baseline. Falls back to installed distribution metadata only if the file is missing or unreadable.
+- `version`: string — `[project] version` from `pyproject.toml`; `1.0.0` is the baseline. The path is resolved from the src-layout parent, else the process CWD (`/app` in the image), else installed distribution metadata. Falls back to installed metadata only if the file is absent, unreadable, unparsable, or missing `[project] version`.
 - `git_sha`: string|null — full `SBOM_GIT_SHA` build value; `null` when the build did not set it (for example a manual `docker compose up --build`).
 - `build_date`: string|null — `SBOM_BUILD_DATE` build value (UTC ISO-8601 with `Z`); `null` when unset.
 

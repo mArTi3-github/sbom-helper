@@ -398,7 +398,7 @@
 
 ### Version Module (`version.py`)
 - Standalone stdlib-only module (`importlib.metadata`, `os`, `pathlib`, `tomllib`, `functools`); no dependency on Storage, Resolver, or Config
-- `get_app_version() → str` — reads `[project] version` from `pyproject.toml` first (`Path(__file__).resolve().parents[2] / "pyproject.toml"`), falling back to `importlib.metadata.version("sbom-helper")` only when the file is missing or unreadable; cached once per process with `lru_cache`
+- `get_app_version() → str` — resolves the `pyproject.toml` path from the src-layout parent (`Path(__file__).resolve().parents[2] / "pyproject.toml"`), else the process CWD (`/app` in the image), and reads `[project] version` from it first; falls back to `importlib.metadata.version("sbom-helper")` when the file is absent, unreadable, unparsable, or missing `[project] version`; cached once per process with `lru_cache`
 - `get_git_sha() → str | None` / `get_build_date() → str | None` — read `SBOM_GIT_SHA` / `SBOM_BUILD_DATE`; a missing or blank value yields `None`
 - `get_build_info() → dict[str, str | None]` — assembles `version`, `git_sha`, and `build_date` for `GET /api/v1/version`
 

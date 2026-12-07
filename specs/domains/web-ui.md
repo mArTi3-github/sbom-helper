@@ -26,7 +26,6 @@ A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accep
 - `frontend/src/App.vue` — Root component: layout shell with `AppNav` + `<router-view>`
 - `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages; DB Admin, Logs, and Settings sit in the right-side utility group, separated from the business sections
 - `frontend/src/components/AppVersion.vue` — Footer component: fetches `GET /api/v1/version` on mount and renders a compact `vX.Y.Z · <sha7> · YYYY-MM-DD` line; omits absent parts and renders nothing when the request fails
-- `frontend/src/api/version.ts` — Version API client: `getVersion()` returns `{ version, git_sha, build_date }` via `apiFetch`
 - `frontend/src/components/FileUploadZone.vue` — Reusable drag-and-drop file upload zone
 - `frontend/src/components/ModalDialog.vue` — Reusable modal dialog
 - `frontend/src/components/RecentJobs.vue` — Background job status list with auto-polling
@@ -35,6 +34,7 @@ A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accep
 - `frontend/src/components/db/DbImportModal.vue` — CSV import dialog with drag-and-drop upload
 - `frontend/src/components/db/DbBackupHelp.vue` — collapsible help card in the database admin page with commands for the host-side `scripts/db_backup.sh` and `scripts/db_restore.sh` scripts, including the two-file backup set (PURL mappings and source archive cache)
 - `frontend/src/api/client.ts` — Typed fetch wrapper with `ApiError` class
+- `frontend/src/api/version.ts` — Version API client: `getVersion()` returns `{ version, git_sha, build_date }` via `apiFetch`
 - `frontend/src/api/purl.ts` — PURL resolution API client
 - `frontend/src/api/sbom.ts` — SBOM enrichment + ignore patterns + SBOM fix API client (`fixSbom`, `getFixOptions`, `saveFixOptions`, `analyzeSbom`, `getFieldCatalog`)
 - `frontend/src/api/db.ts` — Database admin API client (list, update, delete, import, export)

@@ -67,3 +67,13 @@ def test_non_semver_current_version_fails(tmp_path: Path) -> None:
     (root / "pyproject.toml").write_text('[project]\nversion = "dev"\n')
     result = _run(root, "patch")
     assert result.returncode != 0
+    assert _versions(root) == ("dev", "1.2.3")
+
+
+def test_missing_frontend_package_json_is_skipped(tmp_path: Path) -> None:
+    root = _make_project(tmp_path)
+    (root / "frontend" / "package.json").unlink()
+    result = _run(root, "patch")
+    assert result.returncode == 0, result.stderr
+    py = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+    assert py == "1.2.4"

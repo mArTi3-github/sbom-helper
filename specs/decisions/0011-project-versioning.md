@@ -30,11 +30,14 @@ Given the long history of the project, counting starts at **`1.0.0`**, not
   bump script only synchronizes it to avoid a dead stale version. Only
   `pyproject.toml` is authoritative.
 - **Backend reading** (`src/purl_resolver/version.py`): `get_app_version()`
-  reads `pyproject.toml` first via `tomllib` and falls back to
-  `importlib.metadata.version("sbom-helper")` only when the file is missing or
-  unreadable; the result is cached once per process. `get_git_sha()` and
-  `get_build_date()` read `SBOM_GIT_SHA` and `SBOM_BUILD_DATE`, treating an
-  empty value as `null`; `get_build_info()` returns all three fields.
+  resolves `pyproject.toml` from the src-layout parent, else the process CWD
+  (`/app` in the image), else installed metadata, and reads `[project] version`
+  from it first via `tomllib`; it falls back to
+  `importlib.metadata.version("sbom-helper")` only when the file is absent,
+  unreadable, unparsable, or missing `[project] version`; the result is cached
+  once per process. `get_git_sha()` and `get_build_date()` read `SBOM_GIT_SHA`
+  and `SBOM_BUILD_DATE`, treating an empty value as `null`; `get_build_info()`
+  returns all three fields.
 - **Endpoint**: `GET /api/v1/version` returns
   `{"version": str, "git_sha": str | null, "build_date": str | null}`. It is
   public like `/health`, and `/health` is unchanged.
@@ -61,8 +64,11 @@ Given the long history of the project, counting starts at **`1.0.0`**, not
 - Reading the file first (rather than installed distribution metadata) keeps a
   local editable `.venv` in sync immediately after a bump: installed metadata is
   frozen at `pip install` time and lags behind, while `pyproject.toml` is the
-  source of truth. The metadata fallback only covers a missing or unreadable
-  file.
+  source of truth. Resolving the path from the src-layout parent, else the
+  process CWD (`/app` in the image), keeps the same behavior in a source
+  checkout and in the non-editable image install. The metadata fallback only
+  covers a file that is absent, unreadable, unparsable, or missing
+  `[project] version`.
 - Serving the version over HTTP and fetching it at runtime keeps one source and
   avoids rebuilding the frontend for each bump.
 - A separate root `VERSION` file was rejected: explicit and language-agnostic,
