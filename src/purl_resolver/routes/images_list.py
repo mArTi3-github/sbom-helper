@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from fastapi.responses import JSONResponse
 
+from ..api_schemas import ErrorResponse, ImagesListResponse
 from ..config import sbom_settings
 from ..sbom.images_list_converter import ImagesListConverter
 from ..sbom.parser import SbomParseError
@@ -12,7 +13,14 @@ from ..sbom.parser import SbomParseError
 router = APIRouter()
 
 
-@router.post("/api/v1/convert/images-list")
+@router.post(
+    "/api/v1/convert/images-list",
+    response_model=ImagesListResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "invalid_json_or_sbom"},
+        413: {"description": "file_too_large"},
+    },
+)
 async def convert_images_list(
     file: UploadFile = File(...),
 ) -> JSONResponse:

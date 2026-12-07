@@ -7,15 +7,27 @@
 → superpowers skills
 → тесты
 → реализация
-→ ADR/docs update (specs/ через скиллы vibespec)
+→ spec update (в том же коммите; только затронутые core-спеки)
+
+---
+
+# Spec Update
+
+Обновление specs — обязательный шаг каждой задачи, но выполняется в том же коммите, что и код.
+
+- Обновляй только затронутые core-файлы: `specs/INDEX.md`, `specs/architecture/layers.md`, `specs/domains/*`, OpenAPI/behavior.
+- API-форма генерируется из FastAPI; не редактируй её вручную.
+- API-семантика живёт в коротком `specs/contracts/api-behavior.md`.
+- ADR создаётся только для трудно обратимых или неочевидных решений; принятые ADR не переписываются.
+- Если контракт не менялся, зафиксируй `specs: no change`; отдельный docs-only коммит не создавай.
 
 ---
 
 # Структура проекта
 
 ```text
-specs/                          — Архитектурные спецификации (INDEX.md — точка входа)
-  decisions/                    — Architecture Decision Records
+specs/                          — Контракты, границы и инварианты (INDEX.md — точка входа)
+  decisions/                    — История решений (ADR)
 
 src/                            — Исходный код
 ```
@@ -77,7 +89,7 @@ MCP-сервер `superpowers` предоставляет 13 скиллов, д�
 
 2. **Kilo Codebase Indexing** (`semantic_search`) — эмбеддинг-поиск, понимающий смысл запроса. Модель: `perplexity/pplx-embed-v1-4b` (провайдер OpenRouter). Рекомендуется для поиска по смыслу, когда неизвестны точные имена символов или файлов.
 
-Дополнительно: `specs/` + `vibespec-update` — для работы с intentional architecture, контрактами и ADR.
+Дополнительно: `specs/` + `vibespec-update` — для контрактов, инвариантов и истории решений.
 
 При необходимости используй `semantic_search` и `search_graph` (из codebase-memory-mcp) для быстрого поиска по коду.
 
@@ -111,10 +123,10 @@ MCP-сервер `superpowers` предоставляет 13 скиллов, д�
 → реализация
 → тесты
 → superpowers verification-before-completion
-→ ADR/docs update (specs/ через скиллы vibespec)
+→ spec update (в том же коммите; только затронутые core-спеки)
 → superpowers requesting-code-review
 → superpowers finishing-a-development-branch (merge, PR или очистка)
 
 Для альтернативных workflow используйте `compose_workflow` из superpowers для генерации подходящей последовательности.
 
-Планирование изменений (включая описание дизайн-плана) по методологии superpowers ведется в директории docs/superpowers/, как это предусмотрено по умолчанию скиллами superpowers. Папка specs/ описывает документацию проекта в целом, в папке .misc/ находятся различные дополнительные материалы, которые я обрабатываю вручную.
+Планирование изменений (включая описание дизайн-плана) по методологии superpowers ведется в директории docs/superpowers/, как это предусмотрено по умолчанию скиллами superpowers. Папка specs/ описывает контракты, границы и инварианты, а не детали реализации; в папке .misc/ находятся различные дополнительные материалы, которые я обрабатываю вручную.

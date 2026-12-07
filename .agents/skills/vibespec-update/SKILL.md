@@ -7,6 +7,14 @@ description: Update existing specification documents after code changes that alt
 
 Update existing specification documents to reflect code changes. Specs are the source of truth about intended behavior — when code changes, affected specs must be updated to stay aligned.
 
+## Project-specific rules (sbom-helper)
+
+- Specs are a thin layer: contracts, layer boundaries, invariants. Do not copy code types, fields, or full flows.
+- Update only the affected core files. `specs/INDEX.md` is a routing table, not a file inventory.
+- API shape is generated from FastAPI into `specs/contracts/openapi.json`; never hand-edit it. API semantics go to `specs/contracts/api-behavior.md`.
+- The spec update is mandatory and runs in the same commit as the code. If no core contract changed, record `specs: no change`; do not create a docs-only commit.
+- `specs/decisions/` ADRs are immutable history; do not rewrite accepted ADRs.
+
 ---
 
 ## When to Invoke
@@ -72,10 +80,7 @@ If your change contradicts an existing Architecture Decision Record:
 
 ### Step 5 — Update INDEX.md (if applicable)
 
-Update `specs/INDEX.md` if:
-- You added or removed a spec file
-- You renamed a spec file
-- The "task → spec" mapping table needs a new entry for discoverability
+Update `specs/INDEX.md` only if a new area appears in the routing table. Do not add every new file to INDEX; it is not a directory listing.
 
 ### Step 6 — Update cross-references in other specs
 
@@ -88,16 +93,13 @@ If your changes affect content referenced by other specs:
 
 Before declaring the update complete, verify:
 
-- [ ] All sections from the template are still present and in correct order
-- [ ] No sections were accidentally removed or reordered
+- [ ] No code types, fields, or full flows were copied into the spec
 - [ ] Cross-references point to existing files and valid section anchors
 - [ ] Paths in "Key Files" are accurate (verify the files exist)
 - [ ] Invariants are stated affirmatively
-- [ ] INDEX.md reflects the current file set (if files were added/removed)
+- [ ] INDEX routing table was updated only for a new area
 - [ ] ADR immutability was respected (no edits to accepted ADRs except superseding)
 - [ ] No filler prose was introduced
-- [ ] ASCII diagrams are consistent with updated behavior
-- [ ] Tables/catalogs include any new entries
 
 ---
 

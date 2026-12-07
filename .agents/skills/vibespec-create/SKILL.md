@@ -7,6 +7,12 @@ description: Create a new specification document following the project's spec sy
 
 Create a new specification document in the project's `specs/` system. This skill ensures the document follows the correct template, naming conventions, and is properly registered.
 
+## Project-specific rules (sbom-helper)
+
+- Prefer small docs: Purpose, Invariants, Configuration, Related code. Do not add Core Types or full Flow sections that duplicate code.
+- API contracts are generated OpenAPI, not hand-written Markdown. Create `api-behavior.md` only for cross-endpoint semantics.
+- Add an INDEX routing entry only for a new area; do not maintain a directory listing.
+
 ---
 
 ## Procedure
@@ -210,22 +216,20 @@ What was evaluated and why it was rejected.
 ### Step 6 — Update INDEX.md
 
 After creating the new spec file:
-1. Add an entry to the "Navigation by Task" table (if applicable)
-2. Add an entry to the "Directory Listing" section
-3. Maintain alphabetical/logical ordering within sections
+1. Add an entry to the routing table only if the document represents a new area.
+2. Do not maintain a directory listing or file inventory in INDEX.md.
 
 ### Step 7 — Validate (embedded checklist)
 
 Before declaring done, verify:
 
-- [ ] All sections from the template are present and in correct order
+- [ ] No code types, fields, or full flows were copied into the spec
 - [ ] Cross-references point to existing files (verify with file reads)
 - [ ] Paths in Key Files are accurate (verify files exist)
 - [ ] Invariants are stated affirmatively ("X always does Y", NOT "X never does Z")
-- [ ] INDEX.md has been updated to include the new file
+- [ ] INDEX routing entry was added only for a new area
 - [ ] Naming follows conventions (kebab-case, correct directory)
 - [ ] No filler prose — every sentence carries information
-- [ ] ASCII diagrams used for flows (not Mermaid or other renderers)
 
 ---
 

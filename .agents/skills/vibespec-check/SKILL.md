@@ -9,6 +9,13 @@ Systematically compare project specifications against actual source code to dete
 
 **This is an interactive, potentially lengthy process.** It reads both specs and source code, identifies mismatches, and requires user decisions for each one.
 
+## Project-specific rules (sbom-helper)
+
+- Check core specs and the generated OpenAPI snapshot, not every historical ADR.
+- Recommended scope: `INDEX`, `layers`, `purl-resolution`, `web-ui`, `sbom-fixing`, `openapi.json`, `api-behavior.md`.
+- Run before a release or on request; do not run after every task.
+- Implementation details are not spec drift; specs intentionally do not mirror code.
+
 ---
 
 ## When to Invoke

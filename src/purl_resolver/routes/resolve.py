@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from ..api_schemas import ErrorResponse
 from ..schemas import BatchResolveItem, BatchResolveRequest, BatchResolveResponse
 from ..settings_store import SettingsStore
 from ..source_archive.service import SourceArchiveResult
@@ -32,7 +33,14 @@ def _commit_sha_from_url(url: str | None) -> str | None:
     return name if _COMMIT_SHA.fullmatch(name) else None
 
 
-@router.post("/api/v1/resolve/batch")
+@router.post(
+    "/api/v1/resolve/batch",
+    response_model=BatchResolveResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "batch_too_large"},
+        503: {"model": ErrorResponse, "description": "network_unavailable"},
+    },
+)
 async def resolve_batch_endpoint(body: BatchResolveRequest, request: Request) -> JSONResponse:
     started = time.monotonic()
     try:

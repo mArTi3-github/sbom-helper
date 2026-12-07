@@ -30,6 +30,7 @@ from .storage.postgres_source_archive import PostgresSourceArchiveStorage
 from .url_validation_cache import UrlValidationCache
 from .url_validator import enable_child_subreaper, reap_orphaned_processes
 from .validation_service import UrlValidationService
+from .version import get_app_version
 
 
 class SPAStaticFiles(StaticFiles):
@@ -164,7 +165,12 @@ async def lifespan(app: FastAPI):
             await pool.close()
 
 
-app = FastAPI(title="sbom-helper", lifespan=lifespan)
+app = FastAPI(
+    title="sbom-helper",
+    description="PURL resolution and SBOM normalization service.",
+    version=get_app_version(),
+    lifespan=lifespan,
+)
 app.include_router(router)
 
 configure_logging(logging.INFO)

@@ -537,7 +537,7 @@
 - Using the GitHub REST API or a GitHub token to list tags — source archive lookup uses `git ls-remote --tags`
 - Publishing the `searxng` port or calling an external search API directly — the LLM resolver searches through the internal SearXNG service only
 - Reusing the LLM client's TLS verification settings (`llm_resolver_verify_ssl`, `llm_resolver_ca_bundle`) for `web_fetch` — arbitrary external pages are fetched with default TLS verification in a separate client
-- Changing the canonical response format without updating contracts/api-contract.md
+- Changing the canonical response format without updating `specs/contracts/openapi.json` and `specs/contracts/api-behavior.md`
 - Running outside Docker for production deployment (development-only bare uvicorn)
 
 ## Container Deployment

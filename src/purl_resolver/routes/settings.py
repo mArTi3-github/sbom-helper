@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ..api_schemas import ErrorResponse, SettingsResponse, StatusResponse
 from ..config import searxng_settings, settings
 from ..logging_config import configure_logging
 from ..resolver.factory import build_resolvers
@@ -81,7 +82,7 @@ def _reconfigure_logging(request: Request) -> None:
     configure_logging(app_settings.log_level_as_int())
 
 
-@router.get("/api/v1/settings")
+@router.get("/api/v1/settings", response_model=SettingsResponse)
 async def get_settings(request: Request) -> JSONResponse:
     store: SettingsStore = request.app.state.settings_store
     app_settings = store.load()
@@ -123,7 +124,11 @@ async def get_settings(request: Request) -> JSONResponse:
     })
 
 
-@router.patch("/api/v1/settings")
+@router.patch(
+    "/api/v1/settings",
+    response_model=SettingsResponse,
+    responses={400: {"model": ErrorResponse, "description": "invalid_token"}},
+)
 async def update_settings(body: SettingsUpdate, request: Request) -> JSONResponse:
     store: SettingsStore = request.app.state.settings_store
     current = store.load()
@@ -206,7 +211,10 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
     })
 
 
-@router.post("/api/v1/settings/clear-validation-cache")
+@router.post(
+    "/api/v1/settings/clear-validation-cache",
+    response_model=StatusResponse,
+)
 async def clear_validation_cache(request: Request) -> JSONResponse:
     vs: UrlValidationService = request.app.state.validation_service
     vs.clear_cache()

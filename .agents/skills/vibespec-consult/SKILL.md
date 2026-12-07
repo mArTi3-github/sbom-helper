@@ -14,7 +14,14 @@ description: Proactively consult project specifications before making structural
 - Change configuration schema or defaults
 - Modify event contracts, protocols, or data flow
 
-Do NOT skip this step even if you think you know the system well. Specs may contain invariants or constraints not obvious from code alone.
+Do NOT skip this step for structural changes even if you think you know the system well. Specs may contain invariants or constraints not obvious from code alone.
+
+## Project-specific rules (sbom-helper)
+
+- Consult specs only for structural or public-contract changes. For internal refactors that preserve behavior, code and codebase-memory are enough.
+- Read `specs/INDEX.md` first; it is a thin routing table.
+- API shape: `specs/contracts/openapi.json` (generated); API semantics: `specs/contracts/api-behavior.md`.
+- Do not re-read historical ADRs unless the decision is directly relevant.
 
 ---
 
@@ -34,22 +41,22 @@ If no `specs/` directory exists, inform the user that no specification system wa
 Read `specs/INDEX.md`. It contains a task-to-spec mapping table. Match your current task against the table entries.
 
 **Rules for matching:**
-- Match broadly — if your task touches a domain, read that domain's specs even if you're only changing one function.
-- If your task crosses layer boundaries, also read the relevant contract spec.
-- If unsure, read the domain README first — it provides an overview and points to detail files.
+- Match the task to the routing table.
+- If the change is internal refactoring without public behavior change, code and codebase-memory are enough.
+- If the task touches public behavior, read the relevant domain spec.
+- If the task crosses layer boundaries, also read `architecture/layers.md`.
+- If unsure, start with `architecture/layers.md`.
 
 ### Step 3 — Read specs in order
 
 Follow this reading order for maximum understanding:
 
 ```
-1. Domain README (overview, invariants, extension points)
+1. Architecture spec (if touching layers, security, or data flow)
        ↓
-2. Detail file for the specific component you're changing
+2. Domain spec for the affected area
        ↓
-3. Contract spec (if your change crosses a boundary)
-       ↓
-4. Architecture spec (if touching layers, security, or data flow)
+3. API shape (openapi.json) and API semantics (api-behavior.md)
 ```
 
 ### Step 4 — Extract constraints

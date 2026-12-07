@@ -74,6 +74,16 @@ class TestVersion:
         with TestClient(app) as client:
             assert client.get("/api/v1/version").status_code == 200
 
+    def test_openapi_not_shadowed_by_spa_mount(self, tmp_path: Path) -> None:
+        (tmp_path / "index.html").write_text("ok", encoding="utf-8")
+        app = FastAPI()
+        app.include_router(router)
+        app.mount("/", StaticFiles(directory=str(tmp_path), html=True), name="spa")
+        with TestClient(app) as client:
+            response = client.get("/openapi.json")
+            assert response.status_code == 200
+            assert response.json()["info"]["version"]
+
 
 class TestResolveBatch:
     def test_batch_successful_resolution(self, client: TestClient) -> None:

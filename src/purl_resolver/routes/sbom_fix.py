@@ -7,6 +7,14 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
+from ..api_schemas import (
+    AnalyzeResponse,
+    ErrorResponse,
+    FieldCatalogResponse,
+    FixResponse,
+    OptionsResponse,
+    StatusResponse,
+)
 from ..config import sbom_settings
 from ..sbom.fixer import SbomFixOptions, fix_sbom
 from ..sbom.optional_fields import (
@@ -84,7 +92,10 @@ def _parse_remove_fields(
     return value, None
 
 
-@router.get("/api/v1/sbom/fix/field-catalog")
+@router.get(
+    "/api/v1/sbom/fix/field-catalog",
+    response_model=FieldCatalogResponse,
+)
 async def get_sbom_fix_field_catalog() -> JSONResponse:
     return JSONResponse(
         content={
@@ -105,7 +116,14 @@ async def get_sbom_fix_field_catalog() -> JSONResponse:
     )
 
 
-@router.post("/api/v1/sbom/fix/analyze")
+@router.post(
+    "/api/v1/sbom/fix/analyze",
+    response_model=AnalyzeResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "invalid_json_or_sbom"},
+        413: {"model": ErrorResponse, "description": "file_too_large"},
+    },
+)
 async def analyze_sbom_endpoint(file: UploadFile = File(...)) -> JSONResponse:
     data, error = await _load_sbom(file)
     if error is not None:
@@ -125,7 +143,14 @@ async def analyze_sbom_endpoint(file: UploadFile = File(...)) -> JSONResponse:
     )
 
 
-@router.post("/api/v1/sbom/fix")
+@router.post(
+    "/api/v1/sbom/fix",
+    response_model=FixResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "invalid_input"},
+        413: {"model": ErrorResponse, "description": "file_too_large"},
+    },
+)
 async def fix_sbom_endpoint(
     file: UploadFile = File(...),
     options: str | None = Form(None),
@@ -179,13 +204,23 @@ async def fix_sbom_endpoint(
     )
 
 
-@router.get("/api/v1/sbom/fix/options")
+@router.get(
+    "/api/v1/sbom/fix/options",
+    response_model=OptionsResponse,
+)
 async def get_sbom_fix_options(request: Request) -> JSONResponse:
     store = request.app.state.sbom_fix_options_store
     return JSONResponse(content={"options": store.load().model_dump()})
 
 
-@router.post("/api/v1/sbom/fix/options")
+@router.post(
+    "/api/v1/sbom/fix/options",
+    response_model=StatusResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "invalid_options"},
+        500: {"model": ErrorResponse, "description": "options_save_failed"},
+    },
+)
 async def save_sbom_fix_options(request: Request) -> JSONResponse:
     try:
         body = await request.json()

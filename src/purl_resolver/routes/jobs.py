@@ -9,6 +9,14 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, File, Form, Request, UploadFile, status
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
+from ..api_schemas import (
+    ErrorResponse,
+    JobCancelResponse,
+    JobCreatedResponse,
+    JobDeletedResponse,
+    JobDetailResponse,
+    JobListResponse,
+)
 from ..config import sbom_settings
 
 if TYPE_CHECKING:
@@ -28,7 +36,16 @@ def _get_manager(request: Request) -> JobManager | None:
     return getattr(request.app.state, "job_manager", None)
 
 
-@router.post("/api/v1/jobs/sbom-enrich", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/api/v1/jobs/sbom-enrich",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=JobCreatedResponse,
+    responses={
+        400: {"model": ErrorResponse, "description": "invalid_json"},
+        413: {"model": ErrorResponse, "description": "file_too_large"},
+        503: {"model": ErrorResponse, "description": "job_queue_unavailable"},
+    },
+)
 async def create_sbom_enrich_job(
     request: Request,
     file: UploadFile = File(...),
@@ -76,7 +93,14 @@ async def create_sbom_enrich_job(
     )
 
 
-@router.get("/api/v1/jobs/{job_id}")
+@router.get(
+    "/api/v1/jobs/{job_id}",
+    response_model=JobDetailResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "job_not_found"},
+        503: {"model": ErrorResponse, "description": "job_queue_unavailable"},
+    },
+)
 async def get_job(request: Request, job_id: str) -> JSONResponse:
     manager = _get_manager(request)
     if manager is None:
@@ -101,7 +125,21 @@ async def get_job(request: Request, job_id: str) -> JSONResponse:
     })
 
 
-@router.get("/api/v1/jobs/{job_id}/result")
+@router.get(
+    "/api/v1/jobs/{job_id}/result",
+    responses={
+        200: {
+            "content": {
+                "application/json": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            }
+        },
+        400: {"content": {"text/plain": {"schema": {"type": "string"}}}},
+        404: {"content": {"text/plain": {"schema": {"type": "string"}}}},
+        503: {"content": {"text/plain": {"schema": {"type": "string"}}}},
+    },
+)
 async def download_job_result(request: Request, job_id: str) -> FileResponse:
     manager = _get_manager(request)
     if manager is None:
@@ -128,7 +166,15 @@ async def download_job_result(request: Request, job_id: str) -> FileResponse:
     )
 
 
-@router.post("/api/v1/jobs/{job_id}/cancel")
+@router.post(
+    "/api/v1/jobs/{job_id}/cancel",
+    response_model=JobCancelResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "job_not_found"},
+        409: {"model": ErrorResponse, "description": "job_already_terminal"},
+        503: {"model": ErrorResponse, "description": "job_queue_unavailable"},
+    },
+)
 async def cancel_job(request: Request, job_id: str) -> JSONResponse:
     manager = _get_manager(request)
     if manager is None:
@@ -145,7 +191,14 @@ async def cancel_job(request: Request, job_id: str) -> JSONResponse:
     return JSONResponse(content={"job_id": job_id, "status": "cancelled"})
 
 
-@router.delete("/api/v1/jobs/{job_id}")
+@router.delete(
+    "/api/v1/jobs/{job_id}",
+    response_model=JobDeletedResponse,
+    responses={
+        404: {"model": ErrorResponse, "description": "job_not_found"},
+        503: {"model": ErrorResponse, "description": "job_queue_unavailable"},
+    },
+)
 async def delete_job(request: Request, job_id: str) -> JSONResponse:
     manager = _get_manager(request)
     if manager is None:
@@ -156,7 +209,11 @@ async def delete_job(request: Request, job_id: str) -> JSONResponse:
     return JSONResponse(content={"job_id": job_id, "deleted": True})
 
 
-@router.get("/api/v1/jobs")
+@router.get(
+    "/api/v1/jobs",
+    response_model=JobListResponse,
+    responses={503: {"model": ErrorResponse, "description": "job_queue_unavailable"}},
+)
 async def list_jobs(
     request: Request,
     limit: int = 20,

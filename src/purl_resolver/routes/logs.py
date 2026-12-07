@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from ..api_schemas import ErrorResponse, LogHistoryResponse
 from ..log_buffer import (
     LogBuffer,
     format_log_event_id,
@@ -21,7 +22,11 @@ def _buffer(request: Request) -> LogBuffer | None:
     return getattr(request.app.state, "log_buffer", None)
 
 
-@router.get("/api/v1/logs/history")
+@router.get(
+    "/api/v1/logs/history",
+    response_model=LogHistoryResponse,
+    responses={503: {"model": ErrorResponse, "description": "logs_unavailable"}},
+)
 async def get_log_history(
     request: Request,
     limit: int = Query(200, ge=1, le=2000),
@@ -83,7 +88,19 @@ async def _log_event_stream(
         buffer.unsubscribe(subscription)
 
 
-@router.get("/api/v1/logs/stream", response_model=None)
+@router.get(
+    "/api/v1/logs/stream",
+    response_model=None,
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "content": {
+                "text/event-stream": {"schema": {"type": "string"}}
+            }
+        },
+        503: {"model": ErrorResponse, "description": "logs_unavailable"},
+    },
+)
 async def stream_logs(
     request: Request,
     initial: int = Query(200, ge=0, le=2000),

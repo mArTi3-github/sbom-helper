@@ -1,64 +1,51 @@
 # Spec Workflow
 
-This document defines how AI agents and human developers use and maintain the specification system for the sbom-helper project. The project's development workflow is defined in `.misc/PROJECT_WORKFLOW.md` at the repository root — this file covers spec-specific processes.
+Обязательный шаг каждой задачи — проверить влияние на specs и обновить затронутые core-файлы. Обновление входит в тот же коммит, что и код.
 
-## When to Read Specs
+## When to Read
 
-Read the relevant spec before making structural changes:
-- Before adding a new endpoint → read `contracts/api-contract.md`
-- Before changing resolution behaviour → read `domains/purl-resolution.md`
-- Before modifying the web UI → read `domains/web-ui.md`
-- Before restructuring modules → read `architecture/layers.md`
-- Before changing the API contract → read `contracts/api-contract.md` (Breaking Change Checklist)
-- Before changing Docker/deployment configuration → read `architecture/layers.md` (container boundary)
-- Before adding a new service to docker-compose → read `architecture/layers.md`
-- **Before modifying storage/database layer** → read `architecture/layers.md` (Storage Layer)
-- **Before adding a new resolver** → read `architecture/layers.md` (Service Layer), `domains/purl-resolution.md`
+Читай specs перед структурными изменениями:
 
-## When to Update Specs
+- новый или изменённый API endpoint → `contracts/openapi.json` и `contracts/api-behavior.md`;
+- изменение поведения резолвинга → `domains/purl-resolution.md`;
+- изменение web UI → `domains/web-ui.md`;
+- изменение границ слоёв или импортов → `architecture/layers.md`;
+- изменение SBOM fixing → `domains/sbom-fixing.md`;
+- изменение Docker/deployment → `architecture/layers.md` (container boundary).
 
-Update specs **after** implementation when behaviour has changed:
-- **New endpoint or changed response format** → update `contracts/api-contract.md`
-- **New configuration parameter** → update the relevant domain spec's Configuration section
-- **New layer or changed import rules** → update `architecture/layers.md`
-- **New domain** → create `specs/domains/<name>.md`, add to `INDEX.md` and `META.md`
-- **Dockerfile or docker-compose changes** → update `architecture/layers.md` (container boundary)
-- **New storage backend or changed persistence logic** → update `architecture/layers.md` (Storage Layer), `domains/purl-resolution.md` (invariants, config)
+## Spec Impact
 
-## Workflow for Typical Tasks
+| Что изменилось | Что обновлять |
+|---|---|
+| Публичный API: пути, поля, статусы | `contracts/openapi.json`; `contracts/api-behavior.md` — если изменилась семантика |
+| Границы слоёв, импорты, ответственность модулей | `architecture/layers.md` |
+| Пользовательское поведение или инвариант | `domains/web-ui.md` или `domains/purl-resolution.md` |
+| Конфигурация или дефолт | соответствующий раздел domain-спеки |
+| Внутренний рефакторинг, багфикс без изменения контракта | `specs: no change` |
 
-### Adding a new API feature
+## How to Update
 
-1. Read `contracts/api-contract.md` to understand the existing contract
-2. Read `architecture/layers.md` to understand layer responsibilities
-3. Read the relevant domain spec (`purl-resolution.md` or `web-ui.md`)
-4. Implement the feature
-5. Update `contracts/api-contract.md` with new endpoint or response changes
-6. Update the domain spec if behaviour or configuration changed
+1. Прочитай затронутую core-спеку полностью.
+2. Обнови только затронутые разделы; не переписывай файл целиком.
+3. Для API: перегенерируй `contracts/openapi.json`; обнови `contracts/api-behavior.md`, если изменились кросс-эндпоинтные правила.
+4. Не добавляй changelog-записи и «Updated:»-префиксы.
+5. Не обновляй `INDEX.md`, если не появилась новая область; это routing table, а не инвентаризация файлов.
+6. Если контракт не менялся, зафиксируй `specs: no change` в отчёте задачи и не создавай docs-only коммит.
 
-### Changing the resolver strategy
+## Periodic Check
 
-1. Read `architecture/layers.md` to understand the resolver boundary and Service Layer
-2. Read `domains/purl-resolution.md` for current resolution flow and invariants
-3. Read `decisions/0001-purl2repo-as-primary-resolver.md` for original rationale
-4. Implement the change
-5. Update `architecture/layers.md` if the layer diagram changes
-6. Create a new ADR in `decisions/` if the choice is hard to reverse or surprising
+Раз в релиз или перед крупным релизом:
 
-### Adding a database or storage backend
+- проверить, что все ссылки и Key Files существуют;
+- запустить `.venv/bin/python scripts/check_specs.py` для сверки OpenAPI snapshot;
+- запустить `vibespec-check` для core-спек;
+- удалить или сократить устаревшие детали, если они больше не используются.
 
-1. Read `architecture/layers.md` to understand the Storage Layer interface
-2. Read `domains/purl-resolution.md` for current invariants and configuration
-3. Implement the new storage backend implementing the `Storage` protocol from `storage/interface.py`
-4. Update `architecture/layers.md` if the layer diagram changes
-5. Update `domains/purl-resolution.md` configuration table with new settings
+## Review Checklist
 
-## Spec Review Checklist
-
-- [ ] All cross-references point to existing files
-- [ ] All "Key Files" paths point to actual source files
-- [ ] Invariants are stated affirmatively (not "should not")
-- [ ] INDEX.md lists every spec file
-- [ ] META.md File Organization section matches actual directory structure
-- [ ] No undefined project-specific jargon
-- [ ] ASCII diagrams render correctly in monospace
+- [ ] Затронутые core-спеки обновлены в том же коммите, что и код.
+- [ ] Нет новых копий типов, полей или flow из кода.
+- [ ] Ссылки и пути существуют.
+- [ ] OpenAPI snapshot обновлён, если менялась API-форма.
+- [ ] ADR не переписан; при необходимости создан новый.
+- [ ] `INDEX.md` не раздут.
