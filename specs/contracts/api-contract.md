@@ -173,6 +173,28 @@ Simple health check for monitoring and container orchestration.
 }
 ```
 
+The health response is unchanged; it is still the endpoint used by the Docker `HEALTHCHECK`.
+
+### `GET /api/v1/version`
+
+Return the application version and the build metadata of the running image. Public like `/health`; no authentication.
+
+#### Response (200)
+
+```json
+{
+  "version": "1.0.0",
+  "git_sha": "abc1234...",
+  "build_date": "2026-12-07T14:30:00Z"
+}
+```
+
+- `version`: string — `[project] version` from `pyproject.toml`; `1.0.0` is the baseline. Falls back to installed distribution metadata only if the file is missing or unreadable.
+- `git_sha`: string|null — full `SBOM_GIT_SHA` build value; `null` when the build did not set it (for example a manual `docker compose up --build`).
+- `build_date`: string|null — `SBOM_BUILD_DATE` build value (UTC ISO-8601 with `Z`); `null` when unset.
+
+Build metadata is injected at image build time by `scripts/update.sh` → `docker-compose.yml` `build.args` → Dockerfile `ARG`/`ENV`. Missing metadata is not an error: the fields are `null` and the request still returns `200`.
+
 ### `GET /`
 
 Serve the Vue 3 SPA (home page).

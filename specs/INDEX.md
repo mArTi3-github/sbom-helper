@@ -50,6 +50,7 @@
 | View application logs in the web UI | `contracts/api-contract.md`, `architecture/layers.md`, `domains/web-ui.md` |
 | Add multilingual support (i18n) | `domains/web-ui.md`, `contracts/api-contract.md`, `architecture/layers.md` |
 | Change or troubleshoot `scripts/update.sh` | `architecture/layers.md`, `decisions/0010-update-script-hardening.md` |
+| Change or display project version | `decisions/0011-project-versioning.md`, `contracts/api-contract.md`, `domains/web-ui.md`, `architecture/layers.md` |
 
 ## Dependency Graph
 
@@ -73,6 +74,7 @@ decisions/0007-depsdev-as-fallback-resolver.md
 decisions/0008-llm-as-last-resort-resolver.md
 decisions/0009-source-archive-links.md
 decisions/0010-update-script-hardening.md
+decisions/0011-project-versioning.md
 ```
 
 The API contract depends on the purl-resolution domain definition. The web UI depends on the API contract. Architecture layers provide the structural constraints for all domains. Decisions document the rationale behind architectural choices.
@@ -103,5 +105,6 @@ specs/
     ├── 0007-depsdev-as-fallback-resolver.md      — deps.dev as fallback resolver
     ├── 0008-llm-as-last-resort-resolver.md       — LLM as last-resort resolver
     ├── 0009-source-archive-links.md              — source archive links (separate table, git ls-remote, deterministic matching)
-    └── 0010-update-script-hardening.md           — safe update/rollback flow
+    ├── 0010-update-script-hardening.md           — safe update/rollback flow
+    └── 0011-project-versioning.md                — semver in pyproject.toml, /api/v1/version, build metadata, bump script
 ```

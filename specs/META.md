@@ -27,7 +27,9 @@ specs/
     ├── 0006-async-first-resolver-architecture.md # Async-first resolver architecture
     ├── 0007-depsdev-as-fallback-resolver.md      # deps.dev as fallback resolver
     ├── 0008-llm-as-last-resort-resolver.md       # LLM as last-resort resolver
-    └── 0009-source-archive-links.md              # Source archive links for PURL versions
+    ├── 0009-source-archive-links.md              # Source archive links for PURL versions
+    ├── 0010-update-script-hardening.md           # Safe update/rollback flow
+    └── 0011-project-versioning.md                # Project versioning, build metadata, bump process
 ```
 
 ## How to Use

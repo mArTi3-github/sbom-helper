@@ -25,6 +25,8 @@ A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accep
 - `frontend/src/router/index.ts` — Vue Router configuration (8 page routes + catch-all)
 - `frontend/src/App.vue` — Root component: layout shell with `AppNav` + `<router-view>`
 - `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages; DB Admin, Logs, and Settings sit in the right-side utility group, separated from the business sections
+- `frontend/src/components/AppVersion.vue` — Footer component: fetches `GET /api/v1/version` on mount and renders a compact `vX.Y.Z · <sha7> · YYYY-MM-DD` line; omits absent parts and renders nothing when the request fails
+- `frontend/src/api/version.ts` — Version API client: `getVersion()` returns `{ version, git_sha, build_date }` via `apiFetch`
 - `frontend/src/components/FileUploadZone.vue` — Reusable drag-and-drop file upload zone
 - `frontend/src/components/ModalDialog.vue` — Reusable modal dialog
 - `frontend/src/components/RecentJobs.vue` — Background job status list with auto-polling
@@ -380,6 +382,7 @@ User                   Browser (Vue SPA)             API Layer
 ### Global
 
 - All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), the business sections PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, and a right-side utility group with DB Admin, Logs, and Settings; DB Admin, Logs, and Settings are not part of the business sections
+- The shared footer renders `AppVersion` after the GitHub link: `vX.Y.Z · <sha7> · YYYY-MM-DD`, where `<sha7>` is the first 7 characters of `git_sha` and the date is the `YYYY-MM-DD` part of `build_date`; absent parts are omitted, and the component renders nothing when the version request fails, so the footer never breaks
 - The home page shows seven tiles (one per tool page) linking to `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/images-list-converter`, `/db-admin`, `/logs`, and `/settings`; the service tiles follow the same order as the right-side navigation group
 - Vue Router uses `createWebHistory()` (HTML5 history mode, no hash)
 - Catch-all route (`/:pathMatch(.*)*`) renders `NotFound.vue` for unknown paths

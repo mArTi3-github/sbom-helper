@@ -20,6 +20,7 @@
 |  |                             |                   |
 |  |  POST /api/v1/resolve/batch |                |
 |  |  GET /health               |                   |
+|  |  GET /api/v1/version       |                   |
 |  |  GET / (HTML page)         |                   |
 |  |  GET /sbom-updater         |                   |
 |  |  GET /fix-sbom             |                   |
@@ -260,6 +261,7 @@
 - **API Layer** (`router.py` includes sub-routers from `routes/resolve.py`, `routes/db_admin.py`, `routes/settings.py`, `routes/images_list.py`, `routes/ignore_patterns.py`, `routes/jobs.py`, `routes/sbom_fix.py`, `routes/logs.py`)
 - **API Layer (routes/)** accesses **Service Layer** and **SBOM Enrichment Pipeline** through `request.app.state` — but not vice versa
 - **API Layer (routes/logs.py)** reads the **Log Buffer** through `request.app.state.log_buffer` and imports only the Log Buffer encoding helpers; it does not import Storage or Resolver. **Log Buffer** (`log_buffer.py`) imports **Logging Layer** (`logging_config.py`) for `NoiseFilter`, `RedactingFilter`, `access_request_target`, `current_job_id`, and `redact_text`.
+- **API Layer (routes/version.py)** imports the **Version Module** (`version.py`) and does not read `pyproject.toml` or the environment directly; `version.py` is a standalone stdlib-only module
 - **API Layer (routes/)** imports **csv_io** module for CSV parsing/rendering
 - **API Layer (routes/settings.py)** imports **Config Layer** (settings) and **Resolver Layer** for `_rebuild_resolvers()` helper (uses `resolver.factory.build_resolvers()` to reconstruct resolver list on settings change)
 - **API Layer (routes/)** imports **SBOM Module** (`sbom/images_list_converter.py`) for the images list conversion endpoint
@@ -298,6 +300,7 @@
 - Serve the optional-fields catalog and analysis: `GET /api/v1/sbom/fix/field-catalog` returns `FSTEC_FIELDS` + `DEFAULT_KEEP_FIELDS`; `POST /api/v1/sbom/fix/analyze` reuses the shared `_load_sbom` validation and returns `analyze_fields(data)`; both live in `routes/sbom_fix.py`
 - Manage application settings via Settings Store (`GET/PATCH /api/v1/settings`); validates libraries.io API key via async `validate_librariesio_key()`; rebuilds resolver list on settings change via `_rebuild_resolvers()` using `resolver.factory.build_resolvers()`; clear validation cache via `POST /api/v1/settings/clear-validation-cache`
 - Serve the web log viewer from `routes/logs.py`: `GET /api/v1/logs/history` returns a filtered buffer snapshot; `GET /api/v1/logs/stream` encodes the buffer as SSE (`hello`, `log`, `reset`, `dropped`, keep-alive); both read `request.app.state.log_buffer` and return `503 logs_unavailable` when it is missing
+- Serve version/build info via `GET /api/v1/version` in `routes/version.py` from the **Version Module** (`version.py`): the application version plus optional `SBOM_GIT_SHA` / `SBOM_BUILD_DATE` build metadata; public like `/health`, which is unchanged
 - Handle error responses from Service Layer and Pipeline
 - Serve the Vue 3 SPA via `SPAStaticFiles` mounted at `/` in `main.py` (after all API routes); `SPAStaticFiles` falls back to `index.html` for any unmatched path, enabling Vue Router client-side routing
 
@@ -392,6 +395,12 @@
 - `StorageSettings` class uses the `DB_` prefix for database connection settings (`DB_URL`, etc.)
 - `SbomSettings` class uses the `SBOM_` prefix for SBOM processing (`SBOM_MAX_FILE_SIZE`, default 200 MB)
 - `SearxngSettings` class uses the `SEARXNG_` prefix for the internal search service (`SEARXNG_URL`, default `http://searxng:8080`); exposed as the `searxng_settings` singleton and passed into `build_resolvers()`
+
+### Version Module (`version.py`)
+- Standalone stdlib-only module (`importlib.metadata`, `os`, `pathlib`, `tomllib`, `functools`); no dependency on Storage, Resolver, or Config
+- `get_app_version() → str` — reads `[project] version` from `pyproject.toml` first (`Path(__file__).resolve().parents[2] / "pyproject.toml"`), falling back to `importlib.metadata.version("sbom-helper")` only when the file is missing or unreadable; cached once per process with `lru_cache`
+- `get_git_sha() → str | None` / `get_build_date() → str | None` — read `SBOM_GIT_SHA` / `SBOM_BUILD_DATE`; a missing or blank value yields `None`
+- `get_build_info() → dict[str, str | None]` — assembles `version`, `git_sha`, and `build_date` for `GET /api/v1/version`
 
 ### Settings Store (`settings_store.py`)
 - JSON-based persistence for application settings (validate_db_urls, validate_sbom_refs, sbom_multiple_vcs_behavior, url_validation_timeout, resolver toggles and API keys: librariesio/ecosyste.ms/depsdev/apk/llm, llm_resolver_max_tool_rounds, retry_max_attempts, retry_base_cooldown_seconds, log_level, ecosystems_max_requests_per_second, batch_semaphore_limit, batch_max_items, source_archive_timeout, source_archive_concurrency, job_ttl_hours, connectivity_url, connectivity_timeout, language, json_indent)
@@ -540,6 +549,12 @@
 Multi-stage Dockerfile with a single runtime stage:
 - **frontend-build stage**: `node:20-alpine` — `npm ci` + `npm run build` to produce `frontend/dist/`
 - **prod stage**: `python:3.12-slim`, non-editable install, `app` user (UID 1001), HEALTHCHECK configured; copies built frontend from `frontend-build` stage
+
+### Build Metadata
+- Because `.dockerignore` excludes `.git`, the git SHA and build date cannot be derived inside the image; they are injected from the host at build time.
+- `scripts/update.sh` exports `GIT_SHA="$(git rev-parse HEAD)"` and `BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"` before `docker compose up -d --build`.
+- `docker-compose.yml` passes them as the `app` service `build.args` (`GIT_SHA: ${GIT_SHA:-}`, `BUILD_DATE: ${BUILD_DATE:-}`).
+- The Dockerfile `prod` stage declares `ARG GIT_SHA` / `ARG BUILD_DATE` and maps them to `ENV SBOM_GIT_SHA` / `ENV SBOM_BUILD_DATE`, which the **Version Module** reads at runtime. Missing values yield `null` fields and do not break the app.
 
 ### Docker Compose
 - `docker-compose.yml` defines app service with `${VAR:-default}` pattern for deployment-specific overrides
