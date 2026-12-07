@@ -8,6 +8,7 @@ from urllib.parse import quote, urlparse
 import httpx
 
 from ..purl_utils import PurlValidationError, validate
+from .http import build_user_agent, create_http_client
 from .interface import Resolution, Resolver
 from .retry import RetryConfig, RetryHelper
 
@@ -38,6 +39,8 @@ def build_package_name(purl_type: str, namespace: str | None, name: str) -> str:
 
 def normalize_repository_url(url: str) -> str | None:
     u = url.strip()
+    if u.lower().startswith("git+"):
+        u = u[4:]
     lowered = u.lower()
     for prefix in ("scm:git:", "scm:svn:", "scm:hg:", "scm:"):
         if lowered.startswith(prefix):
@@ -101,7 +104,10 @@ class DepsdevResolver(Resolver):
         max_requests_per_second: float = _DEFAULT_MAX_REQUESTS_PER_SECOND,
         retry_config: RetryConfig | None = None,
     ) -> None:
-        self._client = httpx.AsyncClient(timeout=timeout)
+        self._client = create_http_client(
+            timeout=timeout,
+            headers={"User-Agent": build_user_agent()},
+        )
         self._min_interval = (
             1.0 / max_requests_per_second if max_requests_per_second > 0 else 0
         )

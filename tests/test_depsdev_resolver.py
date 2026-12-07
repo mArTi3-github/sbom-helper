@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
-from purl_resolver.resolver.depsdev import DepsdevResolver
+from purl_resolver.resolver.depsdev import DepsdevResolver, normalize_repository_url
 from purl_resolver.resolver.retry import RetryConfig
 
 _API_BASE = "https://api.deps.dev/v3"
@@ -65,6 +65,31 @@ def version_payload(repo_url: str | None = "https://github.com/glassfish/jaxb") 
         },
         "links": links,
     }
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "git+https://github.com/expressjs/express.git",
+            "https://github.com/expressjs/express",
+        ),
+        (
+            "git+http://github.com/foo/bar",
+            "https://github.com/foo/bar",
+        ),
+        (
+            "git+ssh://git@github.com/foo/bar.git",
+            "https://github.com/foo/bar",
+        ),
+        (
+            "https://github.com/foo/bar/tree/v1.2.3",
+            "https://github.com/foo/bar",
+        ),
+    ],
+)
+def test_normalize_repository_url_handles_git_plus(url: str, expected: str) -> None:
+    assert normalize_repository_url(url) == expected
 
 
 def test_name_is_depsdev() -> None:
@@ -177,6 +202,22 @@ class TestResolveWithoutVersion:
 
 
 class TestLinkExtraction:
+    @pytest.mark.asyncio
+    async def test_npm_git_plus_https_is_normalized(self) -> None:
+        resolver, get = make_resolver()
+        payload = {
+            "versionKey": {"system": "NPM", "name": "express", "version": "4.18.2"},
+            "links": [
+                {
+                    "label": "SOURCE_REPO",
+                    "url": "git+https://github.com/expressjs/express.git",
+                }
+            ],
+        }
+        get.side_effect = [http_response(200, payload)]
+        result = await resolver.resolve("pkg:npm/express@4.18.2")
+        assert result.repository_url == "https://github.com/expressjs/express"
+
     @pytest.mark.asyncio
     async def test_no_source_repo_link_returns_warning(self) -> None:
         resolver, get = make_resolver()
