@@ -28,6 +28,9 @@ dev = [
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+markers = [
+    "e2e: end-to-end tests requiring external network or Docker; opt in with --run-e2e",
+]
 
 [tool.ruff]
 target-version = "py311"

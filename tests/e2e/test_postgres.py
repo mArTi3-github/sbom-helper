@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-
 import asyncpg
 import pytest
 
@@ -9,25 +7,35 @@ from purl_resolver.schemas import ResolveResponse
 from purl_resolver.storage.interface import PurlFilters, UpsertRow
 from purl_resolver.storage.postgres import PostgresCache, _load_schema
 
-pytestmark = pytest.mark.skipif(
-    os.environ.get("SKIP_E2E") == "1",
-    reason="Set SKIP_E2E=1 to skip end-to-end tests (require Docker)",
-)
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture(scope="module")
+def pg_container():
+    from testcontainers.postgres import PostgresContainer
+
+    container = PostgresContainer("postgres:16-alpine")
+    try:
+        container.start()
+    except Exception as exc:  # noqa: BLE001 - surface any Docker/testcontainers failure as skip
+        pytest.skip(f"Docker/testcontainers unavailable, skipping e2e: {exc}")
+    try:
+        yield container
+    finally:
+        container.stop()
 
 
 @pytest.fixture
-async def pg_pool():
-    from testcontainers.postgres import PostgresContainer
-
-    with PostgresContainer("postgres:16-alpine") as pg:
-        dsn = pg.get_connection_url().replace(
-            "postgresql+psycopg2://", "postgresql://"
-        )
-        pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
-        async with pool.acquire() as conn:
-            await conn.execute(_load_schema())
-        yield pool
-        await pool.close()
+async def pg_pool(pg_container):
+    dsn = pg_container.get_connection_url().replace(
+        "postgresql+psycopg2://", "postgresql://"
+    )
+    pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=2)
+    async with pool.acquire() as conn:
+        await conn.execute(_load_schema())
+        await conn.execute("TRUNCATE resolved_purls, jobs, purl_source_archives")
+    yield pool
+    await pool.close()
 
 
 @pytest.fixture
