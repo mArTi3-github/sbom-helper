@@ -8,14 +8,13 @@ from urllib.parse import urlsplit
 import httpx
 
 from ..purl_utils import PurlValidationError, validate
+from .http import build_user_agent, create_http_client
 from .interface import Resolution, Resolver
 from .retry import RetryConfig, RetryHelper
 
 logger = logging.getLogger(__name__)
 
 _API_URL = "https://packages.ecosyste.ms/api/v1/packages/lookup"
-
-_USER_AGENT = "sbom-helper/0.1.0"
 
 _GITHUB_DOMAIN = "github.com"
 _ECOSYSTEMS_REPOS_DOMAIN = "repos.ecosyste.ms"
@@ -64,8 +63,9 @@ class EcosystemsResolver(Resolver):
     ) -> None:
         self._api_key = api_key
         self._timeout = timeout
-        self._client = httpx.AsyncClient(
-            timeout=timeout, headers={"User-Agent": _USER_AGENT}
+        self._client = create_http_client(
+            timeout=timeout,
+            headers={"User-Agent": build_user_agent()},
         )
         self._min_interval = 1.0 / max_requests_per_second if max_requests_per_second > 0 else 0
         self._last_request_time = 0.0
@@ -83,7 +83,7 @@ class EcosystemsResolver(Resolver):
 
         params: dict[str, str] = {"purl": purl}
         if self._api_key:
-            params["api_key"] = self._api_key
+            params["apikey"] = self._api_key
 
         await self._rate_limit_wait()
 

@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from purl_resolver.resolver.ecosystems import EcosystemsResolver, select_repository_url
+from purl_resolver.resolver.http import build_user_agent
 from purl_resolver.resolver.retry import RetryConfig
 
 
@@ -82,7 +83,7 @@ class TestResolverName:
 class TestUserAgent:
     def test_client_sends_descriptive_user_agent(self) -> None:
         r = EcosystemsResolver()
-        assert r._client.headers.get("User-Agent") == "sbom-helper/0.1.0"
+        assert r._client.headers.get("User-Agent") == build_user_agent()
 
 
 class TestResolveSuccess:
@@ -218,6 +219,24 @@ class TestResolveErrors:
         assert result.repository_url is None
         assert len(result.warnings) > 0
 
+    @pytest.mark.asyncio
+    async def test_429_returns_warning(self) -> None:
+        mock_response = MagicMock()
+        mock_response.status_code = 429
+        mock_response.raise_for_status.side_effect = httpx.HTTPStatusError(
+            "rate limited", request=MagicMock(), response=mock_response
+        )
+
+        mock_client = AsyncMock(spec=httpx.AsyncClient)
+        mock_client.get.return_value = mock_response
+
+        r = EcosystemsResolver(retry_config=RetryConfig(max_attempts=1))
+        r._client = mock_client
+
+        result = await r.resolve("pkg:pypi/requests")
+        assert result.repository_url is None
+        assert any("429" in w or "error" in w.lower() for w in result.warnings)
+
 
 class TestApiKey:
     @pytest.mark.asyncio
@@ -235,7 +254,9 @@ class TestApiKey:
 
         await r.resolve("pkg:pypi/pkg")
         call_kwargs = mock_client.get.call_args
-        assert call_kwargs[1]["params"]["api_key"] == "test_key_123"
+        params = call_kwargs[1]["params"]
+        assert params["apikey"] == "test_key_123"
+        assert "api_key" not in params
 
     @pytest.mark.asyncio
     async def test_no_key_no_api_key_param(self) -> None:
@@ -252,7 +273,9 @@ class TestApiKey:
 
         await r.resolve("pkg:pypi/pkg")
         call_kwargs = mock_client.get.call_args
-        assert "api_key" not in call_kwargs[1]["params"]
+        params = call_kwargs[1]["params"]
+        assert "api_key" not in params
+        assert "apikey" not in params
 
 
 class TestInvalidPurl:
