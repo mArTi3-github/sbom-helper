@@ -537,9 +537,8 @@
 `python:3.12-slim` — glibc compatibility for purl2repo's native dependencies. Alpine (musl) is rejected due to incompatibility risk; distroless is premature for the current stage.
 
 ### Build Strategy
-Multi-stage Dockerfile:
+Multi-stage Dockerfile with a single runtime stage:
 - **frontend-build stage**: `node:20-alpine` — `npm ci` + `npm run build` to produce `frontend/dist/`
-- **dev stage**: `python:3.12-slim`, editable install (`pip install -e .`), `--reload` for hot-reload development; copies built frontend from `frontend-build` stage
 - **prod stage**: `python:3.12-slim`, non-editable install, `app` user (UID 1001), HEALTHCHECK configured; copies built frontend from `frontend-build` stage
 
 ### Docker Compose
@@ -549,12 +548,12 @@ Multi-stage Dockerfile:
   `./searxng` bind mount; `scripts/update.sh` repairs ownership with a throwaway
   container if an older deployment left it owned by `searxng:searxng`.
 - `searxng/settings.yml` enables the `json` search format (required for the API) and disables the rate limiter (`server.limiter: false`)
-- `docker-compose.override.yml` (auto-merged by Compose) mounts `./src` for Python hot-reload and `./frontend/dist` so frontend build output is available without rebuilding the image
-- Frontend development: `cd frontend && npm run build -- --watch` for auto-rebuild on changes; the volume mount `./frontend/dist:/app/frontend/dist` in the override picks up rebuilt files without `docker compose up --build`
+- `docker-compose.yml` is the only Compose file; there is no auto-merged override.
+  `docker compose up` builds the final `prod` stage.
 - Environment variables are the sole configuration mechanism (twelve-factor app). No `.env` is baked into the image.
 
 ### Security
-- Production container runs as non-root user (UID 1001)
+- The runtime container runs as non-root user (UID 1001)
 - HEALTHCHECK monitors service availability — container marked unhealthy on repeated failure
 - The `searxng` service has no published port and is reachable only on the internal compose network
 - `web_fetch` in the LLM resolver enforces an SSRF boundary: `http(s)` only, resolved-IP blocking of private/reserved ranges on every redirect hop, a 3-hop redirect limit, a 512 KiB body cap, and a 15-second timeout
