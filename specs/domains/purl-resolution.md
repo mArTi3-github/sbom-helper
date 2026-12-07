@@ -17,9 +17,9 @@ Core capability of the system. Accepts one or more Package URL (PURL) strings an
 - `src/purl_resolver/sbom_enrichment.py` — `SbomEnrichmentPipeline` orchestrating the full SBOM enrichment workflow: parse → collect → resolve → enrich → remove → report; used by async jobs (`routes/jobs.py`)
 - `src/purl_resolver/purl_utils/` — PURL validation, normalization, and `safe_normalize()` convenience function
 - `src/purl_resolver/resolver/` — Resolver abstraction (ABC, Resolution, exceptions), purl2repo wrapper, deps.dev wrapper, ecosyste.ms wrapper, libraries.io wrapper, apk wrapper, LLM wrapper, and factory module
-- `src/purl_resolver/resolver/factory.py` — `build_resolvers(settings, app_settings, searxng_url="http://searxng:8080") → list[Resolver]`: centralizes resolver initialization; always creates Purl2RepoResolver, then conditionally adds DepsdevResolver, EcosystemsResolver, LibrariesIoResolver, ApkResolver, and LlmResolver (always last) based on settings; passes `searxng_url` and `llm_resolver_max_tool_rounds` to LlmResolver
+- `src/purl_resolver/resolver/factory.py` — `build_resolvers(settings, app_settings, searxng_url="http://searxng:8080") → list[Resolver]`: centralizes resolver initialization; always creates Purl2RepoResolver, then conditionally adds DepsdevResolver, EcosystemsResolver, LibrariesIoResolver, ApkResolver, and LlmResolver (always last) based on settings; the ecosyste.ms API key is optional and passed as the `apikey` query parameter; passes `searxng_url` and `llm_resolver_max_tool_rounds` to LlmResolver
 - `src/purl_resolver/resolver/depsdev.py` — `DepsdevResolver`: fallback resolver using the deps.dev v3 API; enabled by default (settings-controlled), no API key required; supports: maven, npm, golang, pypi, nuget, cargo, gem; returns the package's SOURCE_REPO link normalized to an HTTPS URL
-- `src/purl_resolver/resolver/ecosystems.py` — `EcosystemsResolver`: fallback resolver using ecosyste.ms Packages API, enabled by default (settings-controlled), no API key required (optional for higher rate limits)
+- `src/purl_resolver/resolver/ecosystems.py` — `EcosystemsResolver`: fallback resolver using ecosyste.ms Packages API, enabled by default (settings-controlled), API key optional and sent as the `apikey` query parameter; anonymous requests are limited to 5000 requests/hour
 - `src/purl_resolver/resolver/librariesio.py` — `LibrariesIoResolver`: fallback resolver using libraries.io API, optional (settings-controlled), supports: cargo, composer, conda, cpan, cran, gem, generic, golang, hackage, hex, maven, npm, nuget, pub, pypi, swift
 - `src/purl_resolver/resolver/apk.py` — `ApkResolver`: fallback resolver for Alpine Linux APK packages (`pkg:apk/...`), returns constant URL `https://github.com/alpinelinux/aports`; purely local (no network calls), enabled by default via `apk_resolver_enabled` setting
 - `src/purl_resolver/resolver/llm.py` — `LlmResolver`: last resolver in the chain; asks an OpenAI-compatible LLM for the repository URL using an unconditional tool-calling loop (`web_search` via SearXNG, `web_fetch` with SSRF guard), validates the JSON response schema and verifies the URL via HTTP HEAD (failed checks are fed back for the next attempt); optional (settings-controlled), always placed last
@@ -512,9 +512,9 @@ Only deterministic outcomes are cached, including negative ones: `exact`, `near`
 | `revalidation_cooldown_hours` | `24` | Re-validation cooldown in hours (0 = no cooldown, max 720) |
 | `ecosystems_enabled` | `true` | Enable ecosyste.ms as a fallback resolver |
 | `apk_resolver_enabled` | `true` | Enable APK resolver (Alpine Linux) fallback — returns `https://github.com/alpinelinux/aports` for any `pkg:apk/...` PURL |
-| `ecosystems_api_key` | `null` | Optional API key for ecosyste.ms (higher rate limits) |
+| `ecosystems_api_key` | `null` | Optional ecosyste.ms API key, sent as the `apikey` query parameter; anonymous limit is 5000 requests/hour and key limits depend on the plan |
 | `ecosystems_max_requests_per_second` | `2.0` | Rate limit for ecosyste.ms API requests (0.1–100) |
-| `retry_max_attempts` | `3` | Maximum HTTP request attempts per resolver (1–10). Applied to ecosyste.ms and libraries.io on timeout, 429, and 5xx errors. |
+| `retry_max_attempts` | `3` | Maximum HTTP request attempts per resolver (1–10). Applied to deps.dev, ecosyste.ms, and libraries.io on timeout, 429, and 5xx errors. |
 | `retry_base_cooldown_seconds` | `5.0` | Base wait time between retries; actual wait = cooldown × (attempt − 1). Range: 0.5–120. |
 | `batch_semaphore_limit` | `10` | Maximum concurrent resolution requests in batch mode (1–100) |
 | `batch_max_items` | `100` | Maximum PURLs per batch request (1–1000) |

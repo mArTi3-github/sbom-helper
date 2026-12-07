@@ -10,7 +10,7 @@ Add `DepsdevResolver` as the second resolver in the chain, immediately after pur
 - Enabled by default (`depsdev_enabled`, no API key required)
 - Rate-limited (~1 request/second) and uses the shared retry configuration
 - Uses the package version when present; for unversioned PURLs it falls back to the default (or latest) published version
-- Returns the repository URL normalized to an HTTPS form (strips `scm:git:` prefixes, converts `git://`/`ssh://` to `https://`, drops `/tree/...` segments and trailing `.git`)
+- Returns the repository URL normalized to an HTTPS form (strips `scm:git:` and `git+` prefixes, converts `git://`/`ssh://` to `https://`, normalizes `git+https://`, `git+http://`, and `git+ssh://` SOURCE_REPO URLs to HTTPS, drops `/tree/...` segments and trailing `.git`)
 - Degrades gracefully — API errors, unsupported types, and missing links produce warnings, not failures
 
 ## Rationale

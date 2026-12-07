@@ -11,7 +11,7 @@ Add an ecosyste.ms resolver as a fallback in the resolver chain, between purl2re
 ## API
 
 ```
-GET https://packages.ecosyste.ms/api/v1/packages/lookup?purl={purl}&api_key={optional_key}
+GET https://packages.ecosyste.ms/api/v1/packages/lookup?purl={purl}&apikey={optional_key}
 ```
 
 **Response:** JSON array of package objects. First element contains:
@@ -22,7 +22,7 @@ GET https://packages.ecosyste.ms/api/v1/packages/lookup?purl={purl}&api_key={opt
 
 **Empty result:** `[]` — package not found.
 
-**Authentication:** API key is optional. API works without key (tested 2026-06-05). Key may provide higher rate limits. API does not distinguish between valid and invalid keys — validation is not possible.
+**Authentication:** API key is optional. The public Packages API honors the `apikey` query parameter; the `api_key` query parameter and API-key header forms are ignored. Anonymous requests are limited to 5000 requests/hour. The verified free key returned a 300 requests/hour limit, so key limits depend on the plan. An invalid key falls back to anonymous access — the API does not reject it, so a key cannot be validated.
 
 ## Resolver Chain
 
@@ -31,7 +31,7 @@ purl2repo → ecosyste.ms → libraries.io
 ```
 
 - purl2repo: primary resolver, always enabled
-- ecosyste.ms: fallback, enabled via Settings toggle (default: on, no API key required)
+- ecosyste.ms: fallback, enabled via Settings toggle (default: on, API key optional and sent as `apikey`)
 - libraries.io: last resort, enabled via Settings toggle + requires API key
 
 ## URL Selection Logic
@@ -76,7 +76,7 @@ class EcosystemsResolver(Resolver):
 **`resolve()` flow:**
 1. Validate PURL via `purl_utils.validate()` (same as libraries.io)
 2. HTTP GET `https://packages.ecosyste.ms/api/v1/packages/lookup?purl={purl}`
-3. Include `api_key` in query params if provided
+3. Include `apikey` in query params if provided
 4. Parse response:
    - Empty array `[]` → `Resolution(warnings=["No package found on ecosyste.ms"])`
    - Non-empty → extract URL via `select_repository_url()`
@@ -119,7 +119,7 @@ Add new card "eCosyste.ms Resolver":
 - API key input (optional, password field)
 - Status badge: "set" / "not set"
 - Clear key button
-- Description: "Live query to ecosyste.ms API for repository URL lookup. Works without API key. Key is optional for higher rate limits."
+- Description: "Live query to ecosyste.ms API for repository URL lookup. Works without API key. Key is optional and sent as the `apikey` query parameter; rate limits depend on the plan."
 
 Pattern matches existing libraries.io card.
 
@@ -134,7 +134,7 @@ No new environment variables. ecosyste.ms resolver is configured entirely throug
 | Key | Default | Description |
 |---|---|---|
 | `ecosystems_enabled` | `true` | Enable ecosyste.ms as a fallback resolver |
-| `ecosystems_api_key` | `null` | Optional API key for higher rate limits |
+| `ecosystems_api_key` | `null` | Optional API key, sent as the `apikey` query parameter; rate limits depend on the plan |
 
 ## Testing
 
@@ -176,7 +176,7 @@ Pattern matches `tests/e2e/test_postgres.py`. Service unavailability causes test
 ## Configuration
 
 - **Timeout:** 15 seconds (same as purl2repo default)
-- **Rate limiting:** Not implemented (API handles it server-side)
+- **Rate limiting:** client-side limiter controlled by the `ecosystems_max_requests_per_second` setting (default `2.0`), in addition to the server-side limits
 - **Caching:** Automatic via existing storage layer (PostgresCache)
 
 ## File Changes
