@@ -7,6 +7,9 @@ RUN npm run build
 
 FROM python:3.12-slim AS prod
 
+ARG GIT_SHA=""
+ARG BUILD_DATE=""
+
 WORKDIR /app
 
 RUN addgroup --system --gid 1001 app && \
@@ -29,6 +32,9 @@ RUN chmod -R a+r /app/frontend/dist/ && \
     chown -R app:app /app
 
 EXPOSE 8443
+
+ENV SBOM_GIT_SHA=${GIT_SHA}
+ENV SBOM_BUILD_DATE=${BUILD_DATE}
 
 ENTRYPOINT ["/app/scripts/entrypoint.sh"]
 

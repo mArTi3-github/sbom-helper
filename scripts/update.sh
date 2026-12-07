@@ -220,6 +220,9 @@ fi
 log "Rebuilding and restarting containers..."
 BUILD_START=$(date +%s)
 DEPLOY_STARTED=true
+export GIT_SHA="$(git rev-parse HEAD)"
+export BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+log "Build metadata: GIT_SHA=${GIT_SHA} BUILD_DATE=${BUILD_DATE}."
 debug "Build command: docker compose ${COMPOSE_FILES[*]} up -d --build --remove-orphans --wait --wait-timeout 120"
 if ! docker compose "${COMPOSE_FILES[@]}" up -d --build --remove-orphans --wait --wait-timeout 120 2>&1; then
   error "Containers failed to become healthy within 120s."

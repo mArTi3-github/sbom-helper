@@ -17,6 +17,7 @@ class DeployFixture:
         self.bin = root / "bin"
         self.bin.mkdir()
         self.docker_log = root / "docker.log"
+        self.env_log = root / "docker-env.log"
         self._write_docker_stub()
 
         self.seed = root / "seed"
@@ -59,6 +60,11 @@ class DeployFixture:
         stub.write_text(
             """#!/usr/bin/env bash
 set -u
+if [ "${DOCKER_ENV_LOG:-}" != "" ]; then
+  case "$*" in
+    *"up -d --build"*) printf '%s %s\\n' "${GIT_SHA:-}" "${BUILD_DATE:-}" >> "$DOCKER_ENV_LOG" ;;
+  esac
+fi
 { printf 'docker'; printf ' %q' "$@"; printf '\\n'; } >> "$DOCKER_LOG"
 if [ "${DOCKER_FAIL_MATCH:-}" != "" ]; then
   case "$*" in *"$DOCKER_FAIL_MATCH"*) exit 1 ;; esac
@@ -111,8 +117,10 @@ exit 0
         merged = os.environ.copy()
         merged["PATH"] = f"{self.bin}:{merged['PATH']}"
         merged["DOCKER_LOG"] = str(self.docker_log)
+        merged["DOCKER_ENV_LOG"] = str(self.env_log)
         merged.update(env or {})
         self.docker_log.write_text("")
+        self.env_log.write_text("")
         return subprocess.run(
             ["bash", "scripts/update.sh", *args],
             cwd=self.work,
@@ -315,3 +323,29 @@ def test_failure_before_deploy_does_not_touch_containers(
     calls = fx.docker_calls()
     assert "up -d" not in calls
     assert "tag " not in calls
+
+
+def test_dockerfile_declares_build_metadata_args() -> None:
+    text = (REPO_ROOT / "Dockerfile").read_text()
+    assert "ARG GIT_SHA=" in text
+    assert "ARG BUILD_DATE=" in text
+    assert "ENV SBOM_GIT_SHA=${GIT_SHA}" in text
+    assert "ENV SBOM_BUILD_DATE=${BUILD_DATE}" in text
+
+
+def test_compose_passes_build_metadata_args() -> None:
+    text = (REPO_ROOT / "docker-compose.yml").read_text()
+    assert "GIT_SHA: ${GIT_SHA:-}" in text
+    assert "BUILD_DATE: ${BUILD_DATE:-}" in text
+
+
+def test_build_receives_git_sha_and_build_date(make_deploy: DeployFixture) -> None:
+    fx = make_deploy
+    fx.commit_target({"src/new.txt": "target\n"})
+    result = fx.run_update()
+    assert result.returncode == 0, result.stdout + result.stderr
+    lines = [line for line in fx.env_log.read_text().splitlines() if line.strip()]
+    assert lines, "build env was not captured"
+    sha, build_date = lines[-1].split(" ", 1)
+    assert sha == fx.head()
+    assert build_date.endswith("Z") and "T" in build_date
