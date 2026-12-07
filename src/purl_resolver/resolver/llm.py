@@ -13,6 +13,7 @@ import httpx
 from openai import APIError, AsyncOpenAI
 
 from ..purl_utils import PurlValidationError, validate
+from .http import build_user_agent, create_http_client
 from .interface import Resolution, Resolver
 
 logger = logging.getLogger(__name__)
@@ -172,20 +173,30 @@ class LlmResolver(Resolver):
         self._verify = _build_ssl_verify(verify_ssl, ca_bundle)
         self._searxng_url = searxng_url.rstrip("/")
         self._max_tool_rounds = max_tool_rounds
+        headers = {"User-Agent": build_user_agent()}
         self._client = AsyncOpenAI(
             base_url=base_url,
             api_key=api_key,
             timeout=timeout,
             max_retries=0,
-            http_client=httpx.AsyncClient(
-                verify=self._verify, timeout=timeout, follow_redirects=True
+            http_client=create_http_client(
+                timeout=timeout,
+                headers=headers,
+                follow_redirects=True,
+                verify=self._verify,
             ),
         )
-        self._http_client = httpx.AsyncClient(
-            verify=self._verify, timeout=timeout, follow_redirects=True
+        self._http_client = create_http_client(
+            timeout=timeout,
+            headers=headers,
+            follow_redirects=True,
+            verify=self._verify,
         )
-        self._fetch_client = httpx.AsyncClient(
-            verify=True, timeout=_FETCH_TIMEOUT, follow_redirects=False
+        self._fetch_client = create_http_client(
+            timeout=_FETCH_TIMEOUT,
+            headers=headers,
+            follow_redirects=False,
+            verify=True,
         )
 
     @property

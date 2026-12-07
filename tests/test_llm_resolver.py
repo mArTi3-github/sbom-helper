@@ -8,6 +8,7 @@ import httpx
 import pytest
 from openai import APIConnectionError, APIError
 
+from purl_resolver.resolver.http import build_user_agent
 from purl_resolver.resolver.llm import LlmResolver, _build_ssl_verify
 
 _BASE_URL = "https://api.example.com"
@@ -466,9 +467,9 @@ class TestTlsConfiguration:
     def test_fetch_client_is_isolated_and_verifies_tls(self) -> None:
         with (
             patch("purl_resolver.resolver.llm.AsyncOpenAI"),
-            patch("purl_resolver.resolver.llm.httpx.AsyncClient") as http_cls,
+            patch("purl_resolver.resolver.llm.create_http_client") as http_factory,
         ):
-            http_cls.side_effect = [MagicMock(), MagicMock(), MagicMock()]
+            http_factory.side_effect = [MagicMock(), MagicMock(), MagicMock()]
             resolver = LlmResolver(
                 base_url=_BASE_URL,
                 api_key=_API_KEY,
@@ -477,9 +478,12 @@ class TestTlsConfiguration:
                 ca_bundle="/etc/ssl/x.pem",
             )
         assert resolver._fetch_client is not resolver._http_client
-        fetch_kwargs = http_cls.call_args_list[2].kwargs
+        assert http_factory.call_args_list[0].kwargs["follow_redirects"] is True
+        fetch_kwargs = http_factory.call_args_list[2].kwargs
         assert fetch_kwargs["verify"] is True
         assert fetch_kwargs["follow_redirects"] is False
+        assert fetch_kwargs["timeout"] == 15.0
+        assert fetch_kwargs["headers"]["User-Agent"] == build_user_agent()
 
     @pytest.mark.asyncio
     async def test_connection_error_reason_surfaces_in_warnings(self) -> None:
