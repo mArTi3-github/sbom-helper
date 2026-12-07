@@ -21,7 +21,9 @@ pytestmark = pytest.mark.e2e
 _DEPSDEV_TRANSIENT_PREFIXES = (
     "deps.dev timeout",
     "deps.dev network error",
-    "deps.dev error",
+    "deps.dev error 408",
+    "deps.dev error 429",
+    "deps.dev error 5",
 )
 
 

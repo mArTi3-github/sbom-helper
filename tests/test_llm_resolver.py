@@ -465,11 +465,12 @@ class TestTlsConfiguration:
         assert "http_client" in kwargs
 
     def test_fetch_client_is_isolated_and_verifies_tls(self) -> None:
+        clients = [MagicMock(), MagicMock(), MagicMock()]
         with (
-            patch("purl_resolver.resolver.llm.AsyncOpenAI"),
+            patch("purl_resolver.resolver.llm.AsyncOpenAI") as client_cls,
             patch("purl_resolver.resolver.llm.create_http_client") as http_factory,
         ):
-            http_factory.side_effect = [MagicMock(), MagicMock(), MagicMock()]
+            http_factory.side_effect = clients
             resolver = LlmResolver(
                 base_url=_BASE_URL,
                 api_key=_API_KEY,
@@ -477,8 +478,20 @@ class TestTlsConfiguration:
                 verify_ssl=False,
                 ca_bundle="/etc/ssl/x.pem",
             )
+
+        assert client_cls.call_args.kwargs["http_client"] is clients[0]
+        assert http_factory.call_count == 3
+        assert resolver._http_client is clients[1]
+        assert resolver._fetch_client is clients[2]
         assert resolver._fetch_client is not resolver._http_client
-        assert http_factory.call_args_list[0].kwargs["follow_redirects"] is True
+
+        for index in (0, 1):
+            kwargs = http_factory.call_args_list[index].kwargs
+            assert kwargs["verify"] is resolver._verify
+            assert kwargs["follow_redirects"] is True
+            assert kwargs["timeout"] == 60.0
+            assert kwargs["headers"]["User-Agent"] == build_user_agent()
+
         fetch_kwargs = http_factory.call_args_list[2].kwargs
         assert fetch_kwargs["verify"] is True
         assert fetch_kwargs["follow_redirects"] is False
