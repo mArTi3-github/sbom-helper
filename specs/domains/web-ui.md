@@ -24,7 +24,7 @@ A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accep
 - `frontend/src/views/NotFound.vue` — 404 catch-all page
 - `frontend/src/router/index.ts` — Vue Router configuration (8 page routes + catch-all)
 - `frontend/src/App.vue` — Root component: layout shell with `AppNav` + `<router-view>`
-- `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages; Logs sits in the right-side utility group beside Settings
+- `frontend/src/components/AppNav.vue` — Navigation bar shared across all pages; DB Admin, Logs, and Settings sit in the right-side utility group, separated from the business sections
 - `frontend/src/components/FileUploadZone.vue` — Reusable drag-and-drop file upload zone
 - `frontend/src/components/ModalDialog.vue` — Reusable modal dialog
 - `frontend/src/components/RecentJobs.vue` — Background job status list with auto-polling
@@ -351,7 +351,7 @@ User                   Browser (Vue SPA)             API Layer
 
 ### Logs Page
 
-- The page is available at `/logs`; the `nav.logs` link sits in the right-side utility group beside Settings, and the home tile follows the Settings tile.
+- The page is available at `/logs`; the `nav.logs` link sits in the right-side utility group beside Settings, and the home tile precedes the Settings tile.
 - On mount the page opens one `EventSource` to `/api/v1/logs/stream?initial=200` and closes it on unmount; the stream carries the initial backlog, so the page does not issue a separate history request.
 - The stream is live-only for the current process: the backend buffer holds 2000 entries in memory, history ends at a process restart, and the page starts a new empty session with a new `session_id`.
 - The page keeps up to 5000 records in a client-side buffer; when it overflows, the oldest lines are discarded and a banner reports the discarded count.
@@ -379,8 +379,8 @@ User                   Browser (Vue SPA)             API Layer
 
 ### Global
 
-- All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, DB Admin, and a right-side utility group with Logs followed by Settings; Logs is not part of the business sections
-- The home page shows seven tiles (one per tool page) linking to `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/images-list-converter`, `/db-admin`, `/settings`, and `/logs`
+- All pages share a consistent navigation bar via `AppNav` component (Vue Router `<router-link>`): logo (home), the business sections PURL Resolver, SBOM Updater, Fix SBOM, Images List Converter, and a right-side utility group with DB Admin, Logs, and Settings; DB Admin, Logs, and Settings are not part of the business sections
+- The home page shows seven tiles (one per tool page) linking to `/purl-resolver`, `/sbom-updater`, `/fix-sbom`, `/images-list-converter`, `/db-admin`, `/logs`, and `/settings`; the service tiles follow the same order as the right-side navigation group
 - Vue Router uses `createWebHistory()` (HTML5 history mode, no hash)
 - Catch-all route (`/:pathMatch(.*)*`) renders `NotFound.vue` for unknown paths
 - SPA is served by FastAPI via `SPAStaticFiles` (custom `StaticFiles` subclass with fallback to `index.html` for client-side routing)
@@ -415,8 +415,9 @@ Frontend unit tests are written with **Vitest 4.1.9**, `@vue/test-utils 2.4.11`,
 - `frontend/src/views/DatabaseAdmin.test.ts` — filter, sort, select, inline edit (Enter/Escape/blur), single and bulk delete (confirm branches), CSV export, CSV import (upsert / skip_existing), backup/restore help card rendering, pagination (next page, page size), ApiError and network errors.
 - `frontend/src/composables/useDownload.test.ts` — `downloadJson` blob/anchor behaviour, `safeUrl` dangerous-protocol rejection (javascript, data, vbscript).
 - `frontend/src/components/RecentJobs.test.ts` — job status icons, polling, cancel/delete flow.
+- `frontend/src/components/AppNav.test.ts` — DB Admin link lives in the right-side utility group, and right-side links are ordered DB Admin, Logs, Settings.
 
-**Deliberately not tested (YAGNI):** `NotFound.vue`, `AppNav.vue`, `FileUploadZone.vue`, `ModalDialog.vue`, `DbDataTable.vue`, `DbFilterPanel.vue`, `DbImportModal.vue` — trivial or purely presentational components with minimal logic; tests would yield low signal-to-noise.
+**Deliberately not tested (YAGNI):** `NotFound.vue`, `FileUploadZone.vue`, `ModalDialog.vue`, `DbDataTable.vue`, `DbFilterPanel.vue`, `DbImportModal.vue` — trivial or purely presentational components with minimal logic; tests would yield low signal-to-noise.
 
 Run all frontend tests:
 

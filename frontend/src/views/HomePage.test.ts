@@ -24,8 +24,8 @@ describe('HomePage.vue', () => {
     expect(tiles[2].text()).toBe('Fix SBOM')
     expect(tiles[3].text()).toBe('Generate Images List')
     expect(tiles[4].text()).toBe('Manage Database')
-    expect(tiles[5].text()).toBe('Settings')
-    expect(tiles[6].text()).toBe('Logs')
+    expect(tiles[5].text()).toBe('Logs')
+    expect(tiles[6].text()).toBe('Settings')
   })
 
   it('each tile links to the correct route', () => {
@@ -37,8 +37,8 @@ describe('HomePage.vue', () => {
       '/fix-sbom',
       '/images-list-converter',
       '/db-admin',
-      '/settings',
       '/logs',
+      '/settings',
     ]
     links.forEach((link, i) => {
       expect(link.attributes('to')).toBe(expectedRoutes[i])

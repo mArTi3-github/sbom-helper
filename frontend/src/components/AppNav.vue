@@ -5,7 +5,6 @@ const routes = [
   { path: '/sbom-updater', nameKey: 'nav.sbomUpdater' },
   { path: '/fix-sbom', nameKey: 'nav.sbomFixer' },
   { path: '/images-list-converter', nameKey: 'nav.imagesListConverter' },
-  { path: '/db-admin', nameKey: 'nav.dbAdmin' },
 ]
 </script>
 
@@ -33,6 +32,13 @@ const routes = [
       </router-link>
     </div>
     <div class="nav-right">
+      <router-link
+        to="/db-admin"
+        class="nav-link"
+        active-class="nav-link--active"
+      >
+        {{ t('nav.dbAdmin') }}
+      </router-link>
       <router-link
         to="/logs"
         class="nav-link"

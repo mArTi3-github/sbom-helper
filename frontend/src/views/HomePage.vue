@@ -8,8 +8,8 @@ const sections = [
   { route: '/fix-sbom', ns: 'sbomFixer' },
   { route: '/images-list-converter', ns: 'imagesListConverter' },
   { route: '/db-admin', ns: 'dbAdmin' },
-  { route: '/settings', ns: 'settings' },
   { route: '/logs', ns: 'logs' },
+  { route: '/settings', ns: 'settings' },
 ]
 </script>
 
