@@ -284,7 +284,7 @@
 
 ## Design Rationale
 
-- **Storage.** PostgreSQL with `asyncpg` and a thin `storage/` abstraction is the durable store: the data must survive container restarts, so Redis without persistence was rejected. No ORM is used because one table with two query patterns does not justify SQLAlchemy. The in-memory implementation is a deliberate graceful-degradation path, not a production backend. `schema.sql` with `CREATE TABLE IF NOT EXISTS` replaces migration tooling at the current scale.
+- **Storage.** PostgreSQL with `asyncpg` and a thin `storage/` abstraction is the durable store: the data must survive container restarts, so Redis without persistence was rejected. No ORM is used because the schema is small and the query patterns are few, so SQLAlchemy's mapping overhead is not justified. The in-memory implementation is a deliberate graceful-degradation path, not a production backend. `schema.sql` with `CREATE TABLE IF NOT EXISTS` replaces migration tooling at the current scale.
 - **Async-first boundaries.** Synchronous HTTP calls and `time.sleep()` inside async endpoints blocked the FastAPI event loop, so `Resolver.resolve()` is asynchronous, resolvers use `httpx.AsyncClient` and `asyncio.sleep()`, and the synchronous `purl2repo` library runs in `asyncio.to_thread()`.
 - **Versioning.** `pyproject.toml` is the single source of truth and `frontend/package.json` is only synchronized. A separate `VERSION` file was rejected as an extra entity; git tags and `setuptools_scm` were rejected because `.git` is absent from the Docker build context and the version must advance with each task rather than each release. The runtime endpoint keeps a bump from requiring a frontend rebuild.
 
