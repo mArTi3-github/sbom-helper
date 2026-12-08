@@ -12,7 +12,7 @@ _Avoid_: Package URL целиком, purl-строка
 Библиотека `purl2repo`, которая преобразует PURL в repository URL, confidence, evidence и repository_kind. Основной резолвер, первый в цепочке резолверов (Resolver Chain).
 
 **Fallback Resolver**:
-Резолверы, вызываемые после Primary Resolver, если он не нашёл repository URL. Включают EcosystemsResolver (ecosyste.ms, fallback #1, включён по умолчанию) и LibrariesIoResolver (libraries.io, fallback #2, опционально, требует API key). Резолверы опрашиваются последовательно; первый успешный возвращает результат.
+Резолверы, вызываемые после Primary Resolver, если он не нашёл repository URL. Включают EcosystemsResolver (ecosyste.ms, fallback #1, включён по умолчанию). Резолверы опрашиваются последовательно; первый успешный возвращает результат.
 
 **Repository URL**:
 Ссылка на VCS-репозиторий с исходным кодом (напр. `https://github.com/psf/requests`).
@@ -73,11 +73,8 @@ PURL, приведённый к минимальной форме `scheme:type/n
 **EcosystemsResolver**:
 Резолвер, использующий API `packages.ecosyste.ms` для поиска repository URL по PURL. Включён по умолчанию в настройках. Первый fallback-резолвер в цепочке. Возвращает `confidence: "medium"`.
 
-**LibrariesIoResolver**:
-Резолвер, использующий API `libraries.io` для поиска repository URL по PURL. Опциональный, требует API key в настройках. Второй fallback-резолвер в цепочке. Возвращает `confidence: "medium"`.
-
 **Resolver Chain**:
-Цепочка резолверов, реализованная в `resolver/factory.py`: `Purl2RepoResolver → EcosystemsResolver → LibrariesIoResolver`. Резолверы вызываются последовательно (через `for r in resolvers` в `service.py`). Первый резолвер, вернувший `repository_url`, считается успешным; остальные не вызываются.
+Цепочка резолверов, реализованная в `resolver/factory.py`: `Purl2RepoResolver → DepsdevResolver → EcosystemsResolver → ApkResolver → LlmResolver`. Резолверы вызываются последовательно (через `for r in resolvers` в `service.py`). Первый резолвер, вернувший `repository_url`, считается успешным; остальные не вызываются.
 
 **URL Validator**:
 Модуль `url_validator.py`, реализующий валидацию repository URL с помощью HTTP HEAD-запроса и много-VCS проверки (`_check_vcs`: git → svn → hg → fossil). Используется сервисным слоем для проверки актуальности кешированных URL (настройка `validate_db_urls`).

@@ -35,7 +35,7 @@ def test_redacts_api_key_in_query() -> None:
 def test_redacts_http_status_error_text() -> None:
     text = (
         "Client error '401 Unauthorized' for url "
-        "'https://libraries.io/api/GitHub/pip?api_key=SECRET123'"
+        "'https://example.com/api/GitHub/pip?api_key=SECRET123'"
     )
     out = redact_text(text)
     assert "SECRET123" not in out
@@ -116,7 +116,7 @@ def test_redact_url_without_userinfo_unchanged() -> None:
 def test_redacting_filter_masks_args() -> None:
     record = logging.LogRecord(
         "x", logging.INFO, __file__, 1, "url=%s",
-        ("https://libraries.io/api/GitHub/pip?api_key=SECRET123",), None,
+        ("https://example.com/api/GitHub/pip?api_key=SECRET123",), None,
     )
     RedactingFilter().filter(record)
     assert "SECRET123" not in record.getMessage()
@@ -166,10 +166,10 @@ def test_redacting_filter_masks_msg_and_structured_args() -> None:
 
 
 def test_redacts_prefixed_secret_key_names() -> None:
-    out = redact_text("llm_resolver_api_key=SECRET123 librariesio_api_key=SECRET123")
+    out = redact_text("llm_resolver_api_key=SECRET123 ecosystems_api_key=SECRET123")
     assert "SECRET123" not in out
     assert "llm_resolver_api_key=***" in out
-    assert "librariesio_api_key=***" in out
+    assert "ecosystems_api_key=***" in out
 
 
 def test_redacts_userinfo_with_empty_username() -> None:
@@ -183,7 +183,7 @@ def test_redact_url_preserves_ipv6_brackets() -> None:
 
 def test_redacting_filter_masks_exception_text() -> None:
     try:
-        raise RuntimeError("bad https://libraries.io/api/GitHub/pip?api_key=SECRET123")
+        raise RuntimeError("bad https://example.com/api/GitHub/pip?api_key=SECRET123")
     except RuntimeError:
         record = logging.LogRecord(
             "x", logging.ERROR, __file__, 1, "failed", (), sys.exc_info(),

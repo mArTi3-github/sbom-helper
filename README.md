@@ -138,7 +138,6 @@ The core functionality of sbom-helper revolves around resolving `PURL → reposi
    - **[purl2repo](https://github.com/tonylturner/purl2repo)** — open-source resolver for common PURL types
    - **[deps.dev](https://deps.dev/)** — Google package metadata API, no API key required (enabled by default) — Maven, npm, Go, PyPI, NuGet, Cargo, RubyGems
    - **[ecosyste.ms](https://ecosyste.ms/)** — open package registry API (enabled by default)
-   - **[libraries.io](https://libraries.io/)** — open source package discovery API (optional, requires API key)
    - **[APK Resolver (Alpine Linux)](https://github.com/alpinelinux/aports)** — fallback for `pkg:apk/...` PURLs, returns the aports repo URL (enabled by default)
    - **[LLM Resolver]** — optional last-resort resolver: an OpenAI-compatible LLM that calls `web_search` (backed by the bundled SearXNG service) and `web_fetch` tools to find and verify the repository URL (disabled by default)
 3. **Validate the found URL** — checks if the URL points to a VCS repository using git, svn, hg (Mercurial), and fossil probes
@@ -148,36 +147,35 @@ Each resolver after purl2repo can be enabled or disabled independently in Settin
 
 ## Supported PURL Types
 
-| PURL Type | purl2repo | deps.dev | ecosyste.ms | libraries.io | apk |
-|---|:---:|:---:|:---:|:---:|:---:|
-| `apk` | | | | | ✓ |
+| PURL Type | purl2repo | deps.dev | ecosyste.ms | apk |
+|---|:---:|:---:|:---:|:---:|
+| `apk` | | | | ✓ |
 | `bitbucket` | ✓ | | | |
-| `cargo` | ✓ | ✓ | ✓ | ✓ |
-| `composer` | | | ✓ | ✓ |
-| `conda` | | | ✓ | ✓ |
-| `cpan` | | | ✓ | ✓ |
-| `cran` | | | ✓ | ✓ |
-| `gem` | | ✓ | ✓ | ✓ |
-| `generic` | ✓ | | | ✓ |
+| `cargo` | ✓ | ✓ | ✓ | |
+| `composer` | | | ✓ | |
+| `conda` | | | ✓ | |
+| `cpan` | | | ✓ | |
+| `cran` | | | ✓ | |
+| `gem` | | ✓ | ✓ | |
+| `generic` | ✓ | | | |
 | `github` | ✓ | | | |
-| `golang` | ✓ | ✓ | ✓ | ✓ |
-| `hackage` | | | ✓ | ✓ |
-| `hex` | | | ✓ | ✓ |
+| `golang` | ✓ | ✓ | ✓ | |
+| `hackage` | | | ✓ | |
+| `hex` | | | ✓ | |
 | `huggingface` | ✓ | | | |
-| `maven` | ✓ | ✓ | ✓ | ✓ |
+| `maven` | ✓ | ✓ | ✓ | |
 | `mlflow` | ✓ | | | |
-| `npm` | ✓ | ✓ | ✓ | ✓ |
-| `nuget` | ✓ | ✓ | ✓ | ✓ |
-| `pub` | | | ✓ | ✓ |
-| `pypi` | ✓ | ✓ | ✓ | ✓ |
-| `swift` | | | ✓ | ✓ |
+| `npm` | ✓ | ✓ | ✓ | |
+| `nuget` | ✓ | ✓ | ✓ | |
+| `pub` | | | ✓ | |
+| `pypi` | ✓ | ✓ | ✓ | |
+| `swift` | | | ✓ | |
 
 **Notes:**
 - Support for a PURL type does not guarantee a 100 % resolution rate — it means the resolver chain is capable of processing that type
 - **purl2repo** is always enabled as the primary resolver
 - **deps.dev** is enabled by default, no API key required
 - **ecosyste.ms** is enabled by default as a fallback
-- **libraries.io** is optional and requires an API key, configured via Settings
 - **APK resolver** is enabled by default — resolves any `pkg:apk/...` PURL to `https://github.com/alpinelinux/aports` (no API key required)
 - **LLM resolver** is optional and disabled by default; when enabled it is always tried last and performs real web search through the bundled SearXNG service
 
@@ -191,7 +189,6 @@ Key settings available in the web UI (`/settings`):
 | `GitHub Personal Access Token` | Active token | Increases GitHub API rate limits from 60 to 5000 requests/hour. [Create a token](https://github.com/settings/tokens) |
 | `Enable deps.dev resolver` | Enabled | Searches the deps.dev package metadata API for Maven, npm, Go, PyPI, NuGet, Cargo, and RubyGems packages. No API key required. |
 | `Enable APK resolver (Alpine Linux)` | Enabled | Fallback for Alpine Linux APK packages (`pkg:apk/...`). Always returns `https://github.com/alpinelinux/aports`. No API key required. |
-| `Enable libraries.io resolver` + `API key` | Enabled + active key | Enables search across the public libraries.io database. [Get a key](https://libraries.io/account) |
 | `Enable ecosyste.ms resolver` + `API key` | Enabled + active key | Enables search across the public ecosyste.ms database. [Get a key](https://ecosyste.ms/account/api_key) |
 | `Enable LLM resolver` + `Base URL` + `API key` + `Model` | Disabled | Optional last-resort resolver: an OpenAI-compatible LLM with web search finds the repository URL. Requires a compatible endpoint and API key. The model calls `web_search` through the bundled SearXNG service and `web_fetch` to verify candidate URLs. |
 | `Max search rounds` (LLM resolver) | 3 | Maximum tool-calling rounds per LLM attempt (1–10, default 3). Each round may execute one or more `web_search`/`web_fetch` calls. When the limit is exhausted, the resolver stops retrying that PURL. |

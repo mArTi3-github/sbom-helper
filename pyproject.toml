@@ -1,6 +1,6 @@
 [project]
 name = "sbom-helper"
-version = "1.0.2"
+version = "2.0.0"
 description = "Resolve Package URLs (PURLs) to source code repository URLs"
 requires-python = ">=3.11"
 dependencies = [

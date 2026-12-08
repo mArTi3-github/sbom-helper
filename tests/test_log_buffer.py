@@ -130,11 +130,11 @@ def test_capture_handler_stores_redacted_record() -> None:
     handler = LogCaptureHandler(buffer)
     handler.addFilter(RedactingFilter())
     try:
-        raise RuntimeError("boom https://libraries.io/x?api_key=SECRET123")
+        raise RuntimeError("boom https://example.com/x?api_key=SECRET123")
     except RuntimeError:
         record = logging.LogRecord(
             "purl_resolver.service", logging.ERROR, __file__, 1,
-            "failed %s", ("https://libraries.io/x?api_key=SECRET123",), sys.exc_info(),
+            "failed %s", ("https://example.com/x?api_key=SECRET123",), sys.exc_info(),
         )
     handler.handle(record)
     entry = buffer.history(limit=1)[0]
