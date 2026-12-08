@@ -21,7 +21,7 @@ Do NOT skip this step for structural changes even if you think you know the syst
 - Consult specs only for structural or public-contract changes. For internal refactors that preserve behavior, code and codebase-memory are enough.
 - Read `specs/INDEX.md` first; it is a thin routing table.
 - API shape: `specs/contracts/openapi.json` (generated); API semantics: `specs/contracts/api-behavior.md`.
-- Do not re-read historical ADRs unless the decision is directly relevant.
+- Before changing a hard-to-reverse design, read the `## Design Rationale` block of the relevant core spec; it records the rejected alternatives and constraints.
 
 ---
 
@@ -79,7 +79,7 @@ After completing your changes, determine whether any spec needs updating:
 - Did you change documented behavior? → Update the domain spec
 - Did you add/remove/rename an interface? → Update the contract spec
 - Did you add a new component? → Update the domain README's catalog/table
-- Did you make an architectural decision? → Consider creating an ADR
+- Did you make a hard-to-reverse architectural decision? → Update or add a `## Design Rationale` block in the owning core spec
 
 If specs need updating, invoke the `vibespec-update` or `vibespec-create` skill as appropriate.
 

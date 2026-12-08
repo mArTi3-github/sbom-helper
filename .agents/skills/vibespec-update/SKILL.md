@@ -13,7 +13,7 @@ Update existing specification documents to reflect code changes. Specs are the s
 - Update only the affected core files. `specs/INDEX.md` is a routing table, not a file inventory.
 - API shape is generated from FastAPI into `specs/contracts/openapi.json`; never hand-edit it. API semantics go to `specs/contracts/api-behavior.md`.
 - The spec update is mandatory and runs in the same commit as the code. If no core contract changed, record `specs: no change`; do not create a docs-only commit.
-- `specs/decisions/` ADRs are immutable history; do not rewrite accepted ADRs.
+- Hard-to-reverse decisions live as a `## Design Rationale` block inside the owning core spec; update that block when the decision's behavior changes.
 
 ---
 
@@ -70,13 +70,12 @@ Read the entire spec before making any modifications. This is critical because:
 5. **Update cross-references** — if file paths changed, update all references across all affected specs.
 6. **Preserve information density** — no filler prose. Every sentence carries information.
 
-### Step 4 — Handle ADR immutability
+### Step 4 — Keep design rationale current
 
-If your change contradicts an existing Architecture Decision Record:
-- Do NOT edit the accepted ADR
-- Create a new ADR that supersedes it (use `vibespec-create` skill)
-- Update only the `## Status` line of the old ADR to: `Superseded by [NNN](./NNN-slug.md)`
-- This is the ONLY permitted edit to an accepted ADR
+If your change alters a hard-to-reverse decision (storage, concurrency model, resolver chain, cache key, external protocol):
+- Update the `## Design Rationale` block in the core spec that owns the affected invariants.
+- State the new decision, the rejected alternative, and the constraint it creates.
+- Do not create a separate decisions file or journal.
 
 ### Step 5 — Update INDEX.md (if applicable)
 
@@ -98,7 +97,7 @@ Before declaring the update complete, verify:
 - [ ] Paths in "Key Files" are accurate (verify the files exist)
 - [ ] Invariants are stated affirmatively
 - [ ] INDEX routing table was updated only for a new area
-- [ ] ADR immutability was respected (no edits to accepted ADRs except superseding)
+- [ ] Design Rationale is current for every decision the change touched; no separate decision journal was added
 - [ ] No filler prose was introduced
 
 ---
@@ -110,7 +109,7 @@ Before declaring the update complete, verify:
 | Silently skipping spec update | Specs drift, next agent gets wrong context | Always check if specs are affected |
 | Rewriting the entire spec | Loses carefully worded invariants | Make minimal, targeted edits |
 | Adding changelog entries | Clutters the spec, wastes context window | Update in-place, git history tracks changes |
-| Editing an accepted ADR | Loses decision history | Create new ADR with Superseded by |
+| Recording decisions in a separate journal | It drifts from behavior and duplicates specs | Update the Design Rationale block in the owning core spec |
 | Updating spec before code is done | Risk of spec-code mismatch if implementation changes | Update spec AFTER implementation is complete |
 | Skipping cross-reference check | Broken links make specs unreachable | Search for references to modified content |
 | Stating invariants negatively | Harder to verify compliance | Always use affirmative phrasing |

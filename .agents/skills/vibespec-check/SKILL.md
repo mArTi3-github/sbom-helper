@@ -11,7 +11,7 @@ Systematically compare project specifications against actual source code to dete
 
 ## Project-specific rules (sbom-helper)
 
-- Check core specs and the generated OpenAPI snapshot, not every historical ADR.
+- Check core specs, each `## Design Rationale` block, and the generated OpenAPI snapshot.
 - Recommended scope: `INDEX`, `layers`, `purl-resolution`, `web-ui`, `sbom-fixing`, `openapi.json`, `api-behavior.md`.
 - Run before a release or on request; do not run after every task.
 - Implementation details are not spec drift; specs intentionally do not mirror code.
@@ -155,11 +155,13 @@ Remaining action items:
 2. Verify "Anti-Patterns" are not present in code
 3. Verify "Invariants" hold across the codebase
 
-### ADR
+### Design Rationale
 
-ADRs are historical records and generally don't drift. Check only:
-1. `Status` field — if `Accepted`, verify no contradicting newer ADR exists
-2. Referenced code/specs in Context/Decision — verify they still exist
+Rationale is part of the current spec, so it can drift like any other claim:
+
+1. Every decision statement still matches the behavior described elsewhere in the spec and in code.
+2. Every rejected alternative still refers to a real option; remove rationales for choices that no longer exist.
+3. No rationale duplicates implementation detail or a full flow.
 
 ---
 
