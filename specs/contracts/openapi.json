@@ -1627,10 +1627,6 @@
             "title": "Json Indent",
             "type": "integer"
           },
-          "librariesio_enabled": {
-            "title": "Librariesio Enabled",
-            "type": "boolean"
-          },
           "llm_resolver_attempts_count": {
             "title": "Llm Resolver Attempts Count",
             "type": "integer"
@@ -1737,7 +1733,6 @@
           "retry_max_attempts",
           "retry_base_cooldown_seconds",
           "log_level",
-          "librariesio_enabled",
           "depsdev_enabled",
           "apk_resolver_enabled",
           "ecosystems_enabled",
@@ -1897,28 +1892,6 @@
               }
             ],
             "title": "Json Indent"
-          },
-          "librariesio_api_key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Librariesio Api Key"
-          },
-          "librariesio_enabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Librariesio Enabled"
           },
           "llm_resolver_api_key": {
             "anyOf": [
@@ -2173,17 +2146,12 @@
             "title": "Ecosystems Api Key",
             "type": "boolean"
           },
-          "librariesio_api_key": {
-            "title": "Librariesio Api Key",
-            "type": "boolean"
-          },
           "llm_resolver_api_key": {
             "title": "Llm Resolver Api Key",
             "type": "boolean"
           }
         },
         "required": [
-          "librariesio_api_key",
           "ecosystems_api_key",
           "llm_resolver_api_key"
         ],

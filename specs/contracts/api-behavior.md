@@ -75,7 +75,7 @@ Job lifecycle: `created` -> `running` -> `completed` | `failed` | `cancelled`.
 
 `GET /api/v1/settings` returns effective settings plus `token_set`, a set of booleans that indicate whether API keys are configured. Secret values are never returned.
 
-`PATCH /api/v1/settings` applies a partial update. An invalid libraries.io key returns `400 invalid_token`; invalid values return `422`.
+`PATCH /api/v1/settings` applies a partial update. Invalid values return `422`. Unknown settings fields, including removed legacy `librariesio_*` fields, are ignored.
 
 Resolver and log-level changes take effect immediately. `job_ttl_hours` is applied to the running job manager.
 

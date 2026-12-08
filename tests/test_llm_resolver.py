@@ -306,7 +306,7 @@ def test_factory_passes_searxng_and_rounds() -> None:
     from purl_resolver.settings_store import AppSettings
 
     app_settings = AppSettings(
-        ecosystems_enabled=False, librariesio_enabled=False,
+        ecosystems_enabled=False,
         llm_resolver_enabled=True, llm_resolver_base_url=_BASE_URL,
         llm_resolver_api_key=_API_KEY, llm_resolver_model=_MODEL,
         llm_resolver_max_tool_rounds=5,
@@ -327,7 +327,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=True,
             llm_resolver_base_url=_BASE_URL,
             llm_resolver_api_key=_API_KEY,
@@ -343,7 +342,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=True,
             llm_resolver_base_url=_BASE_URL,
             llm_resolver_api_key=_API_KEY,
@@ -365,7 +363,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=False,
             llm_resolver_base_url=_BASE_URL,
             llm_resolver_api_key=_API_KEY,
@@ -381,7 +378,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=True,
         )
         resolvers = build_resolvers(Settings(), app_settings)
@@ -396,7 +392,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=True,
             llm_resolver_base_url=_BASE_URL,
             llm_resolver_model=_MODEL,
@@ -415,7 +410,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             llm_resolver_enabled=True,
             llm_resolver_base_url=_BASE_URL,
             llm_resolver_api_key=_API_KEY,

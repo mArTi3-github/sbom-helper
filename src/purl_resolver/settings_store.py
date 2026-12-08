@@ -16,8 +16,6 @@ class AppSettings(BaseModel):
     validate_sbom_refs: bool = False
     sbom_multiple_vcs_behavior: str = Field(default="keep-first", pattern="^(keep-first|keep-all)$")
     url_validation_timeout: int = Field(default=5, ge=1, le=60)
-    librariesio_enabled: bool = False
-    librariesio_api_key: str | None = None
     ecosystems_enabled: bool = True
     ecosystems_api_key: str | None = None
     ecosystems_max_requests_per_second: float = Field(default=2.0, ge=0.1, le=100)

@@ -71,7 +71,6 @@ class JobDeletedResponse(BaseModel):
 
 
 class TokenSet(BaseModel):
-    librariesio_api_key: bool
     ecosystems_api_key: bool
     llm_resolver_api_key: bool
 
@@ -85,7 +84,6 @@ class SettingsResponse(BaseModel):
     retry_max_attempts: int
     retry_base_cooldown_seconds: float
     log_level: str
-    librariesio_enabled: bool
     depsdev_enabled: bool
     apk_resolver_enabled: bool
     ecosystems_enabled: bool

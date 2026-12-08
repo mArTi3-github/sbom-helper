@@ -49,7 +49,6 @@ async def test_apk_resolver_is_last_in_chain(monkeypatch):
 
     app_settings = AppSettings(
         ecosystems_enabled=False,
-        librariesio_enabled=False,
         apk_resolver_enabled=True,
     )
     resolvers = build_resolvers(Settings(), app_settings)

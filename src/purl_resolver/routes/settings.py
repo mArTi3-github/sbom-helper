@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from typing import Literal
 
-import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -19,25 +18,11 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-async def validate_librariesio_key(api_key: str) -> bool:
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(
-                "https://libraries.io/api/platforms",
-                params={"api_key": api_key},
-            )
-            return response.status_code == 200
-    except httpx.HTTPError:
-        return True
-
-
 class SettingsUpdate(BaseModel):
     validate_db_urls: bool | None = None
     validate_sbom_refs: bool | None = None
     sbom_multiple_vcs_behavior: str | None = Field(None, pattern="^(keep-first|keep-all)$")
     url_validation_timeout: int | None = Field(None, ge=1, le=60)
-    librariesio_enabled: bool | None = None
-    librariesio_api_key: str | None = None
     depsdev_enabled: bool | None = None
     apk_resolver_enabled: bool | None = None
     ecosystems_enabled: bool | None = None
@@ -95,7 +80,6 @@ async def get_settings(request: Request) -> JSONResponse:
         "retry_max_attempts": app_settings.retry_max_attempts,
         "retry_base_cooldown_seconds": app_settings.retry_base_cooldown_seconds,
         "log_level": app_settings.log_level,
-        "librariesio_enabled": app_settings.librariesio_enabled,
         "depsdev_enabled": app_settings.depsdev_enabled,
         "apk_resolver_enabled": app_settings.apk_resolver_enabled,
         "ecosystems_enabled": app_settings.ecosystems_enabled,
@@ -117,7 +101,6 @@ async def get_settings(request: Request) -> JSONResponse:
         "source_archive_timeout": app_settings.source_archive_timeout,
         "source_archive_concurrency": app_settings.source_archive_concurrency,
         "token_set": {
-            "librariesio_api_key": app_settings.librariesio_api_key is not None,
             "ecosystems_api_key": app_settings.ecosystems_api_key is not None,
             "llm_resolver_api_key": app_settings.llm_resolver_api_key is not None,
         },
@@ -133,19 +116,6 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
     store: SettingsStore = request.app.state.settings_store
     current = store.load()
     update_data = body.model_dump(exclude_unset=True)
-
-    if "librariesio_api_key" in update_data:
-        key_value = update_data["librariesio_api_key"]
-        if key_value is None:
-            pass
-        elif key_value == "":
-            del update_data["librariesio_api_key"]
-        else:
-            if not await validate_librariesio_key(key_value):
-                return JSONResponse(
-                    status_code=400,
-                    content={"error": "invalid_token"},
-                )
 
     if (
         "llm_resolver_max_tool_rounds" in update_data
@@ -182,7 +152,6 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
         "retry_max_attempts": updated.retry_max_attempts,
         "retry_base_cooldown_seconds": updated.retry_base_cooldown_seconds,
         "log_level": updated.log_level,
-        "librariesio_enabled": updated.librariesio_enabled,
         "depsdev_enabled": updated.depsdev_enabled,
         "apk_resolver_enabled": updated.apk_resolver_enabled,
         "ecosystems_enabled": updated.ecosystems_enabled,
@@ -204,7 +173,6 @@ async def update_settings(body: SettingsUpdate, request: Request) -> JSONRespons
         "source_archive_timeout": updated.source_archive_timeout,
         "source_archive_concurrency": updated.source_archive_concurrency,
         "token_set": {
-            "librariesio_api_key": updated.librariesio_api_key is not None,
             "ecosystems_api_key": updated.ecosystems_api_key is not None,
             "llm_resolver_api_key": updated.llm_resolver_api_key is not None,
         },

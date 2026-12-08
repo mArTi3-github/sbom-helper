@@ -423,8 +423,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=True,
-            librariesio_enabled=True,
-            librariesio_api_key="legacy-key",
             apk_resolver_enabled=True,
             llm_resolver_enabled=True,
             llm_resolver_base_url="https://api.example.com",

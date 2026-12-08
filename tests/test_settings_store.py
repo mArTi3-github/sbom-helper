@@ -103,38 +103,24 @@ class TestSettingsStoreSave:
         assert nested.exists()
 
 
-class TestLibrariesIoSettings:
-    def test_default_librariesio_disabled(self, tmp_path: Path) -> None:
-        store = SettingsStore(path=tmp_path / "settings.json")
-        settings = store.load()
-        assert settings.librariesio_enabled is False
-        assert settings.librariesio_api_key is None
+class TestRemovedLibrariesioSettings:
+    def test_app_settings_has_no_librariesio_fields(self) -> None:
+        s = AppSettings()
+        assert not hasattr(s, "librariesio_enabled")
+        assert not hasattr(s, "librariesio_api_key")
 
-    def test_save_and_load_librariesio_settings(self, tmp_path: Path) -> None:
-        store = SettingsStore(path=tmp_path / "settings.json")
-        settings = store.load()
-        updated = settings.model_copy(update={
+    def test_legacy_librariesio_fields_are_ignored_on_load(
+        self, store: SettingsStore, tmp_settings_file: Path
+    ) -> None:
+        tmp_settings_file.write_text(json.dumps({
             "librariesio_enabled": True,
-            "librariesio_api_key": "test_key_123",
-        })
-        store.save(updated)
-
+            "librariesio_api_key": "legacy-key",
+            "batch_max_items": 7,
+        }))
         loaded = store.load()
-        assert loaded.librariesio_enabled is True
-        assert loaded.librariesio_api_key == "test_key_123"
-
-    def test_clear_librariesio_key(self, tmp_path: Path) -> None:
-        store = SettingsStore(path=tmp_path / "settings.json")
-        settings = store.load()
-        with_key = settings.model_copy(update={"librariesio_api_key": "key"})
-        store.save(with_key)
-
-        loaded = store.load()
-        cleared = loaded.model_copy(update={"librariesio_api_key": None})
-        store.save(cleared)
-
-        final = store.load()
-        assert final.librariesio_api_key is None
+        assert not hasattr(loaded, "librariesio_enabled")
+        assert not hasattr(loaded, "librariesio_api_key")
+        assert loaded.batch_max_items == 7
 
 
 class TestEcosystemsSettings:

@@ -120,9 +120,8 @@ async def lifespan(app: FastAPI):
             ", ".join(r.name for r in app.state.resolvers),
         )
         logger.info(
-            "Feature flags: ecosystems=%s librariesio=%s depsdev=%s apk=%s llm=%s",
+            "Feature flags: ecosystems=%s depsdev=%s apk=%s llm=%s",
             app_settings.ecosystems_enabled,
-            app_settings.librariesio_enabled,
             app_settings.depsdev_enabled,
             app_settings.apk_resolver_enabled,
             app_settings.llm_resolver_enabled,

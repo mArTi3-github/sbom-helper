@@ -505,15 +505,13 @@ Only deterministic outcomes are cached, including negative ones: `exact`, `near`
 | `validate_sbom_refs` | `false` | Enable URL validation for existing VCS references in SBOM files |
 | `sbom_multiple_vcs_behavior` | `"keep-first"` | Behavior when SBOM component has multiple VCS refs (`"keep-first"` or `"keep-all"`) |
 | `url_validation_timeout` | `5` | Timeout in seconds for HEAD and multi-VCS probe checks (1–60) |
-| `librariesio_enabled` | `false` | Enable libraries.io as a fallback resolver after purl2repo |
-| `librariesio_api_key` | `null` | Libraries.io API key for higher rate limits (60 req/min vs 10 req/min) |
 | `depsdev_enabled` | `true` | Enable deps.dev as a fallback resolver after purl2repo (no API key required) |
 | `revalidation_cooldown_hours` | `24` | Re-validation cooldown in hours (0 = no cooldown, max 720) |
 | `ecosystems_enabled` | `true` | Enable ecosyste.ms as a fallback resolver |
 | `apk_resolver_enabled` | `true` | Enable APK resolver (Alpine Linux) fallback — returns `https://github.com/alpinelinux/aports` for any `pkg:apk/...` PURL |
 | `ecosystems_api_key` | `null` | Optional ecosyste.ms API key, sent as the `apikey` query parameter; anonymous limit is 5000 requests/hour and key limits depend on the plan |
 | `ecosystems_max_requests_per_second` | `2.0` | Rate limit for ecosyste.ms API requests (0.1–100) |
-| `retry_max_attempts` | `3` | Maximum HTTP request attempts per resolver (1–10). Applied to deps.dev, ecosyste.ms, and libraries.io on timeout, 429, and 5xx errors. |
+| `retry_max_attempts` | `3` | Maximum HTTP request attempts per resolver (1–10). Applied to deps.dev and ecosyste.ms on timeout, 429, and 5xx errors. |
 | `retry_base_cooldown_seconds` | `5.0` | Base wait time between retries; actual wait = cooldown × (attempt − 1). Range: 0.5–120. |
 | `batch_semaphore_limit` | `10` | Maximum concurrent resolution requests in batch mode (1–100) |
 | `batch_max_items` | `100` | Maximum PURLs per batch request (1–1000) |
