@@ -40,7 +40,6 @@ export interface ErrorResponse {
 }
 
 export interface SettingsTokenSet {
-  librariesio_api_key: boolean
   ecosystems_api_key: boolean
   llm_resolver_api_key: boolean
 }
@@ -54,7 +53,6 @@ export interface SettingsResponse {
   retry_max_attempts: number
   retry_base_cooldown_seconds: number
   log_level: string
-  librariesio_enabled: boolean
   depsdev_enabled: boolean
   apk_resolver_enabled: boolean
   ecosystems_enabled: boolean
@@ -83,8 +81,6 @@ export interface SettingsUpdate {
   validate_sbom_refs?: boolean
   sbom_multiple_vcs_behavior?: string
   url_validation_timeout?: number
-  librariesio_enabled?: boolean
-  librariesio_api_key?: string | null
   depsdev_enabled?: boolean
   apk_resolver_enabled?: boolean
   ecosystems_enabled?: boolean

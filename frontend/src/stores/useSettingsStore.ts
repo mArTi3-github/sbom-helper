@@ -12,7 +12,6 @@ export const useSettingsStore = defineStore('settings', () => {
   const retryMaxAttempts = ref(3)
   const retryBaseCooldownSeconds = ref(5)
   const logLevel = ref('INFO')
-  const librariesioEnabled = ref(false)
   const depsdevEnabled = ref(false)
   const apkEnabled = ref(false)
   const ecosystemsEnabled = ref(false)
@@ -33,14 +32,13 @@ export const useSettingsStore = defineStore('settings', () => {
   const llmCaBundle = ref('')
   const sourceArchiveTimeout = ref(30)
   const sourceArchiveConcurrency = ref(5)
-  const tokenSet = ref({ librariesio_api_key: false, ecosystems_api_key: false, llm_resolver_api_key: false })
-  const librariesioKey = ref('')
+  const tokenSet = ref({ ecosystems_api_key: false, llm_resolver_api_key: false })
   const ecosystemsKey = ref('')
   const llmApiKey = ref('')
   const loading = ref(true)
 
   const hasAnyToken = computed(() =>
-    tokenSet.value.librariesio_api_key || tokenSet.value.ecosystems_api_key || tokenSet.value.llm_resolver_api_key
+    tokenSet.value.ecosystems_api_key || tokenSet.value.llm_resolver_api_key
   )
 
   async function load() {
@@ -54,7 +52,6 @@ export const useSettingsStore = defineStore('settings', () => {
       retryMaxAttempts.value = data.retry_max_attempts
       retryBaseCooldownSeconds.value = data.retry_base_cooldown_seconds
       logLevel.value = data.log_level
-      librariesioEnabled.value = data.librariesio_enabled
       depsdevEnabled.value = data.depsdev_enabled
       apkEnabled.value = data.apk_resolver_enabled
       ecosystemsEnabled.value = data.ecosystems_enabled
@@ -84,23 +81,22 @@ export const useSettingsStore = defineStore('settings', () => {
   async function save(partial: SettingsUpdate) {
     const data = await updateSettings(partial)
     tokenSet.value = data.token_set
-    if ('librariesio_api_key' in partial) librariesioKey.value = ''
     if ('ecosystems_api_key' in partial) ecosystemsKey.value = ''
     if ('llm_resolver_api_key' in partial) llmApiKey.value = ''
   }
 
-  async function clearToken(field: 'librariesio_api_key' | 'ecosystems_api_key' | 'llm_resolver_api_key') {
+  async function clearToken(field: 'ecosystems_api_key' | 'llm_resolver_api_key') {
     await updateSettings({ [field]: null } as SettingsUpdate)
   }
 
   return {
     validateDbUrls, validateSbomRefs, sbomMultipleVcsBehavior, urlValidationTimeout, revalidationCooldownHours,
     retryMaxAttempts, retryBaseCooldownSeconds, logLevel,
-    librariesioEnabled, depsdevEnabled, apkEnabled, ecosystemsEnabled, ecosystemsMaxRequestsPerSecond,
+    depsdevEnabled, apkEnabled, ecosystemsEnabled, ecosystemsMaxRequestsPerSecond,
     batchSemaphoreLimit, batchMaxItems, jobTtlHours, connectivityUrl, connectivityTimeout, jsonIndent,
     llmEnabled, llmBaseUrl, llmModel, llmAttemptsCount, llmMaxToolRounds, llmTimeout, llmVerifySsl, llmCaBundle,
     sourceArchiveTimeout, sourceArchiveConcurrency,
-    tokenSet, librariesioKey, ecosystemsKey, llmApiKey, loading,
+    tokenSet, ecosystemsKey, llmApiKey, loading,
     hasAnyToken, load, save, clearToken,
   }
 })

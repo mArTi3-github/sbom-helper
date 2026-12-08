@@ -16,7 +16,6 @@ const defaultSettings: SettingsResponse = {
   retry_max_attempts: 3,
   retry_base_cooldown_seconds: 5,
   log_level: 'INFO',
-  librariesio_enabled: false,
   depsdev_enabled: true,
   apk_resolver_enabled: false,
   ecosystems_enabled: false,
@@ -37,7 +36,7 @@ const defaultSettings: SettingsResponse = {
   llm_resolver_ca_bundle: null,
   source_archive_timeout: 30,
   source_archive_concurrency: 5,
-  token_set: { librariesio_api_key: false, ecosystems_api_key: false, llm_resolver_api_key: false },
+  token_set: { ecosystems_api_key: false, llm_resolver_api_key: false },
 }
 
 const successUpdate = vi.fn().mockResolvedValue(defaultSettings)
@@ -85,7 +84,7 @@ describe('Settings.vue', () => {
     await flushPromises()
     expect(wrapper.find('.loading').exists()).toBe(false)
     expect(wrapper.findAll('input[type="number"]').length).toBeGreaterThan(0)
-    expect(wrapper.findAll('input[type="password"]').length).toBe(3)
+    expect(wrapper.findAll('input[type="password"]').length).toBe(2)
     expect(getSettingsMock).toHaveBeenCalledTimes(1)
   })
 
@@ -298,6 +297,12 @@ describe('Settings.vue', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('does not render the libraries.io resolver card', async () => {
+    const wrapper = mountSettings()
+    await flushPromises()
+    expect(wrapper.text().toLowerCase()).not.toContain('libraries.io')
   })
 
   it('renders theme selector and switches theme', async () => {

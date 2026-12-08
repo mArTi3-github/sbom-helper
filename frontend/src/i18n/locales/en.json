@@ -386,15 +386,6 @@
       "clearCacheDesc": "Remove all cached URL validation results. The next validation for each URL will perform a full check.",
       "clearCacheBtn": "Clear cache"
     },
-    "librariesio": {
-      "title": "Resolver \"Libraries.io\"",
-      "enable": "Enable resolver \"Libraries.io\"",
-      "enableDesc": "When enabled, libraries.io is used as a fallback resolver when purl2repo cannot find a repository URL.",
-      "apiKey": "API Key",
-      "apiKeyDesc": "Optional API key for higher rate limits (60 req/min vs 10 req/min).",
-      "loginHint": "Log in to libraries.io → Settings → API Key",
-      "status": "Status:"
-    },
     "apkResolver": {
       "title": "Resolver \"APK\" (Alpine Linux)",
       "enable": "Enable APK resolver",
@@ -436,7 +427,7 @@
     "resolverBehaviour": {
       "title": "Resolver Behaviour",
       "maxRetries": "Max retry attempts",
-      "maxRetriesDesc": "Maximum HTTP request attempts per resolver (including the first). Applied to ecosyste.ms and libraries.io on timeout, rate limit (429), and server errors (5xx). Default: 3. Range: 1–10.",
+      "maxRetriesDesc": "Maximum HTTP request attempts per resolver (including the first). Applied to deps.dev and ecosyste.ms on timeout, rate limit (429), and server errors (5xx). Default: 3. Range: 1–10.",
       "cooldown": "Retry cooldown (seconds)",
       "cooldownDesc": "Base wait time between retries. Actual wait = cooldown × (attempt − 1). Example: cooldown=5 → waits 5s before 2nd attempt, 10s before 3rd. Range: 0.5–120 seconds."
     },

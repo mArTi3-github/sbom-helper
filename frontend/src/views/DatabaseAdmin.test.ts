@@ -58,7 +58,7 @@ describe('DatabaseAdmin.vue', () => {
     deletePurlsMock.mockResolvedValue({ deleted: 1 })
     importCsvMock.mockResolvedValue({ imported: 2, skipped: 0, errors: [] })
     exportCsvMock.mockResolvedValue(new Blob(['csv'], { type: 'text/csv' }))
-    listResolversMock.mockResolvedValue(['purl2repo', 'import-csv', 'libraries.io'])
+    listResolversMock.mockResolvedValue(['purl2repo', 'import-csv', 'ecosyste.ms'])
     vi.stubGlobal('confirm', vi.fn(() => true))
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fake')
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
@@ -415,7 +415,7 @@ describe('DatabaseAdmin.vue', () => {
   })
 
   it('loads resolvers on mount and populates the filter dropdown', async () => {
-    listResolversMock.mockResolvedValue(['purl2repo', 'import-csv', 'libraries.io'])
+    listResolversMock.mockResolvedValue(['purl2repo', 'import-csv', 'ecosyste.ms'])
     const wrapper = mountAdmin()
     await flushPromises()
     expect(listResolversMock).toHaveBeenCalledTimes(1)
@@ -425,7 +425,7 @@ describe('DatabaseAdmin.vue', () => {
     expect(optionTexts[0]).toBe('Any')
     expect(optionTexts).toContain('purl2repo')
     expect(optionTexts).toContain('import-csv')
-    expect(optionTexts).toContain('libraries.io')
+    expect(optionTexts).toContain('ecosyste.ms')
   })
 
   it('shows only "Any" when fetchResolvers fails', async () => {

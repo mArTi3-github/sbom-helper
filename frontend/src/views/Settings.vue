@@ -170,41 +170,6 @@
           <input type="number" v-model.number="ecosystemsMaxRequestsPerSecond" min="0.1" max="100" step="0.1" @change="debouncedAutoSave({ ecosystems_max_requests_per_second: ecosystemsMaxRequestsPerSecond })" class="num-input">
         </div>
       </div>
-      
-      <div class="card">
-        <div class="card-title">{{ t('settings.librariesio.title') }}</div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-label">{{ t('settings.librariesio.enable') }}</div>
-            <div class="setting-desc">
-              {{ t('settings.librariesio.enableDesc') }}
-            </div>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" v-model="librariesioEnabled" @change="debouncedAutoSave({ librariesio_enabled: librariesioEnabled })">
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-        <div class="setting-row">
-          <div>
-            <div class="setting-label">{{ t('settings.librariesio.apiKey') }}</div>
-            <div class="setting-desc">
-              {{ t('settings.librariesio.apiKeyDesc') }}
-            </div>
-            <div class="setting-desc link-desc">
-              <a href="https://libraries.io/account" target="_blank">{{ t('settings.librariesio.loginHint') }}</a>
-            </div>
-            <div class="setting-desc status-desc">
-              {{ t('settings.librariesio.status') }} <span :class="tokenSet.librariesio_api_key ? 'status-set' : 'status-not-set'">{{ tokenSet.librariesio_api_key ? t('settings.set') : t('settings.notSet') }}</span>
-              <button v-if="tokenSet.librariesio_api_key" class="btn btn-danger btn-sm" @click="clearLibrariesIoKey">{{ t('settings.clearKey') }}</button>
-            </div>
-          </div>
-          <div class="input-right">
-            <input type="password" :value="librariesioKeyInput" @input="librariesioKeyInput = ($event.target as HTMLInputElement).value" @blur="onLibrariesIoKeyBlur" placeholder="libraries.io API key" class="pw-input">
-          </div>
-        </div>
-      </div>
-
       <div class="card">
         <div class="card-title">{{ t('settings.apkResolver.title') }}</div>
         <div class="setting-row">
@@ -463,14 +428,13 @@ const { theme } = useTheme()
 const {
   validateDbUrls, validateSbomRefs, sbomMultipleVcsBehavior, urlValidationTimeout, revalidationCooldownHours,
   retryMaxAttempts, retryBaseCooldownSeconds, logLevel,
-  librariesioEnabled, depsdevEnabled, apkEnabled, ecosystemsEnabled, ecosystemsMaxRequestsPerSecond,
+  depsdevEnabled, apkEnabled, ecosystemsEnabled, ecosystemsMaxRequestsPerSecond,
   batchSemaphoreLimit, batchMaxItems, jobTtlHours, connectivityUrl, connectivityTimeout,
   sourceArchiveTimeout, sourceArchiveConcurrency,
   tokenSet, loading, jsonIndent,
   llmEnabled, llmBaseUrl, llmModel, llmAttemptsCount, llmMaxToolRounds, llmTimeout, llmVerifySsl, llmCaBundle,
 } = storeToRefs(store)
 
-const librariesioKeyInput = ref('')
 const ecosystemsKeyInput = ref('')
 const llmApiKeyInput = ref('')
 
@@ -496,7 +460,6 @@ function autoSave(partial: SettingsUpdate) {
     .then(() => store.load())
     .then(() => {
       showToast(t('settings.savedToast'), false)
-      if ('librariesio_api_key' in partial) librariesioKeyInput.value = ''
       if ('ecosystems_api_key' in partial) ecosystemsKeyInput.value = ''
       if ('llm_resolver_api_key' in partial) llmApiKeyInput.value = ''
     })
@@ -509,12 +472,6 @@ function autoSave(partial: SettingsUpdate) {
 
 const debouncedAutoSave = debounce(autoSave, 500)
 
-async function onLibrariesIoKeyBlur() {
-  const value = librariesioKeyInput.value.trim()
-  if (!value) return
-  await autoSave({ librariesio_api_key: value } as SettingsUpdate)
-}
-
 async function onEcosystemsKeyBlur() {
   const value = ecosystemsKeyInput.value.trim()
   if (!value) return
@@ -525,14 +482,6 @@ async function onLlmKeyBlur() {
   const value = llmApiKeyInput.value.trim()
   if (!value) return
   await autoSave({ llm_resolver_api_key: value } as SettingsUpdate)
-}
-
-async function clearLibrariesIoKey() {
-  try {
-    await store.clearToken('librariesio_api_key')
-    showToast(t('settings.tokenCleared'), false)
-    await store.load()
-  } catch { showToast(t('settings.errorMessages.keyClearFailed'), true) }
 }
 
 async function clearEcosystemsKey() {

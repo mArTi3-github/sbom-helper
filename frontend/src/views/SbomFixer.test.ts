@@ -67,7 +67,6 @@ const settingsResponse: SettingsResponse = {
   retry_max_attempts: 3,
   retry_base_cooldown_seconds: 5,
   log_level: 'INFO',
-  librariesio_enabled: false,
   depsdev_enabled: true,
   apk_resolver_enabled: false,
   ecosystems_enabled: false,
@@ -88,7 +87,7 @@ const settingsResponse: SettingsResponse = {
   llm_resolver_ca_bundle: null,
   source_archive_timeout: 30,
   source_archive_concurrency: 5,
-  token_set: { librariesio_api_key: false, ecosystems_api_key: false, llm_resolver_api_key: false },
+  token_set: { ecosystems_api_key: false, llm_resolver_api_key: false },
 }
 
 const changedResponse: SbomFixResponse = {

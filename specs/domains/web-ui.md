@@ -15,7 +15,7 @@ A Vue 3 SPA with a landing page and seven tool pages: a PURL resolver page accep
 - `frontend/src/views/sbomFixerRules.test.ts` — Vitest unit tests for the fix rule catalog
 - `frontend/src/views/SbomFixer.test.ts` — Vitest unit tests for the Fix SBOM page
 - `frontend/src/views/DatabaseAdmin.vue` — database administration page: filterable/sortable table, inline editing, CSV import/export, bulk delete, collapsible backup/restore help
-- `frontend/src/views/Settings.vue` — settings page: URL validation, retry config, log level, JSON Format, APK resolver, deps.dev, ecosyste.ms, Libraries.io, LLM resolver, and Network & Performance cards (including source archive timeout and concurrency)
+- `frontend/src/views/Settings.vue` — settings page: URL validation, retry config, log level, JSON Format, APK resolver, deps.dev, ecosyste.ms, LLM resolver, and Network & Performance cards (including source archive timeout and concurrency)
 - `frontend/src/views/ImagesListConverter.vue` — Images List Converter page: file upload, conversion status card, images table, download
 - `frontend/src/views/Logs.vue` — Logs page: live SSE stream, minimum-level/logger/job-id filters, full-text search, pause/resume, autoscroll, UTC/local time, clear, copy, traceback expansion, and connection/reset/dropped banners
 - `frontend/src/views/logsFilters.ts` — pure helpers for the Logs page: level ranking and minimum-level matching, client-side entry filtering, UTC/local time formatting, and copyable line formatting
@@ -329,7 +329,6 @@ User                   Browser (Vue SPA)             API Layer
 - APK Resolver card: enable toggle (controls `apk_resolver_enabled`), no API key, Alpine Linux APK packages resolve to `https://github.com/alpinelinux/aports` as a fallback
 - Deps.dev Resolver card: enable toggle (controls `depsdev_enabled`), no API key required
 - ecosyste.ms Resolver card: enable toggle, optional API key input (for higher rate limits), rate limit input (`ecosystems_max_requests_per_second`, 0.1–100), status badge (set/not set), clear button
-- Libraries.io Resolver card: enable toggle, API key input, status badge (set/not set), clear button, link to libraries.io login
 - LLM Resolver card: enable toggle, OpenAI-compatible base URL, API key (status badge, clear button), model name, attempts count (1–10), maximum search rounds ("Max search rounds", `llm_resolver_max_tool_rounds`, 1–10), timeout (1–600 s); card controls are disabled while the resolver is off
 - Settings are loaded from `GET /api/v1/settings` on page mount
 - Settings are auto-saved to `PATCH /api/v1/settings` on field change (toggle/select/number) or on blur for password inputs; changes are debounced at 500ms
