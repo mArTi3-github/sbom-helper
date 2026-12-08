@@ -7,7 +7,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ..api_schemas import ErrorResponse, SettingsResponse, StatusResponse
+from ..api_schemas import SettingsResponse, StatusResponse
 from ..config import searxng_settings, settings
 from ..logging_config import configure_logging
 from ..resolver.factory import build_resolvers
@@ -110,7 +110,6 @@ async def get_settings(request: Request) -> JSONResponse:
 @router.patch(
     "/api/v1/settings",
     response_model=SettingsResponse,
-    responses={400: {"model": ErrorResponse, "description": "invalid_token"}},
 )
 async def update_settings(body: SettingsUpdate, request: Request) -> JSONResponse:
     store: SettingsStore = request.app.state.settings_store
