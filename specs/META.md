@@ -51,6 +51,7 @@ specs/
 - Invariants
 - Configuration
 - Related code (paths only)
+- Design Rationale (only when a hard-to-reverse decision explains the domain)
 
 ### API behavior
 

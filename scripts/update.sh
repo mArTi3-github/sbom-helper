@@ -5,6 +5,7 @@ set -euo pipefail
 # sbom-helper production update script
 # Pulls latest code, rebuilds, redeploys with health-check and rollback.
 # ------------------------------------------------------------------
+
 # Design notes:
 # - git pull is not atomic; an interrupted update leaves untracked files and a
 #   mixed worktree, so the script fetches first and reconciles deterministically.

@@ -32,7 +32,7 @@
 - Application-level PURL validation (purl_utils, packageurl-python)
 - Normalized cache keys (`scheme:type/namespace/name`)
 - FakeResolver для hermetic тестов
-- ADRs: purl2repo, PostgreSQL, purl validation
+- ADRs: purl2repo, PostgreSQL, purl validation (ADRs удалены; обоснование перенесено в core-спеки)
 - **Пакетная обработка PURL** — `resolve_batch()` в service layer (параллельный резолвинг с semaphore)
 - **Обогащение SBOM** — приём CycloneDX JSON, резолвинг компонентов, вставка VCS-ссылок
 - **Кеширование результатов обогащения** — PURL из обогащённых SBOM автоматически сохраняются в БД (включая компоненты с уже заполненными externalReferences)
