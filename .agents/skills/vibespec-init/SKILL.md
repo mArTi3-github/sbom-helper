@@ -4,7 +4,7 @@ description: >-
   Initialize a specification system for a project from scratch. Analyzes the
   codebase to identify architectural layers, domains, boundaries, and key
   decisions, then generates the initial set of specs (META.md, WORKFLOW.md,
-  INDEX.md, domain specs, contracts, architecture docs, ADR template). Use when
+  INDEX.md, domain specs, contracts, architecture docs). Use when
   bootstrapping specs for a new project, setting up documentation governance, or
   creating a spec system for an existing codebase that has none.
 ---
@@ -85,11 +85,8 @@ specs/
 │   │   └── <component>.md (if domain has multiple components)
 │   └── <domain-b>.md (if single-file domain)
 │
-├── contracts/
-│   └── <layer-a>-<layer-b>.md (for each identified boundary)
-│
-└── decisions/
-    └── _template.md
+└── contracts/
+    └── <layer-a>-<layer-b>.md (for each identified boundary)
 ```
 
 Present the proposed structure to the user for approval before generating files.
@@ -140,20 +137,13 @@ For each identified boundary between layers/modules:
 - Document initialization (how things are wired at startup)
 - Derive "Breaking Change Checklist" from observed coupling
 
-### Step 8 — Generate ADR template and initial ADRs
+### Step 8 — Record design rationale
 
-Create `decisions/_template.md` from `assets/adr-template.md`.
-
-Generate ADRs for architectural decisions that are:
-- Non-obvious from the code alone
-- Constraints that future developers/agents must respect
-- Technology choices with rejected alternatives
-
-Common candidates:
-- Module structure choice (monorepo vs multi-repo, single module vs workspace)
-- Database/storage choice
-- Key framework or library selection
-- Build system or deployment architecture
+Do not create a separate decisions directory. For each hard-to-reverse architectural choice
+(storage backend, core framework, concurrency model, deployment constraint), add a short
+`## Design Rationale` subsection to the domain or architecture spec whose invariants that
+choice explains. Keep it to a few bullets: the decision, the rejected alternative, and the
+constraint it creates. Update it with the behavior; git history is the chronology.
 
 ### Step 9 — Generate INDEX.md
 
@@ -203,7 +193,6 @@ Generated:
   Architecture specs: N
   Domain specs: N (M READMEs + K detail files)
   Contract specs: N
-  ADRs: N + template
 
 Total files: N
 ```

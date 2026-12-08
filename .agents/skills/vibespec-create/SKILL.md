@@ -1,6 +1,6 @@
 ---
 name: vibespec-create
-description: Create a new specification document following the project's spec system templates and conventions. Use when adding a new domain, component, contract, architecture doc, or Architecture Decision Record (ADR). Ensures correct format, naming, placement, cross-references, and INDEX.md update.
+description: Create a new specification document following the project's spec system templates and conventions. Use when adding a new domain, component, contract, architecture doc. Ensures correct format, naming, placement, cross-references, and INDEX.md update.
 ---
 
 # Spec Create
@@ -19,7 +19,7 @@ Create a new specification document in the project's `specs/` system. This skill
 
 ### Step 1 — Determine document type
 
-Identify which of the 5 spec types you need to create:
+Identify which of the 4 spec types you need to create:
 
 | Type | When to use | Location |
 |------|-------------|----------|
@@ -27,7 +27,6 @@ Identify which of the 5 spec types you need to create:
 | **Domain Detail** | New component within an existing domain | `specs/domains/<domain>/<component>.md` |
 | **Contract** | New boundary between layers/modules | `specs/contracts/<layer-a>-<layer-b>.md` |
 | **Architecture** | New system-level concern (layers, security, flow) | `specs/architecture/<topic>.md` |
-| **ADR** | New architectural decision | `specs/decisions/NNN-slug.md` |
 
 ### Step 2 — Read META.md
 
@@ -39,7 +38,6 @@ Read `specs/META.md` to confirm the template for your chosen type. The templates
 - Domain directories: created only when a domain requires multiple files
 - `README.md` inside a domain directory: overview and entry point
 - `_template.md` prefix: template files (not actual specs)
-- ADR files: `NNN-kebab-case-slug.md` (three-digit sequential number)
 
 ### Step 4 — Write the document using the correct template
 
@@ -172,37 +170,15 @@ Architectural rules that must never be violated. Affirmative phrasing only.
 What NOT to do, with brief explanation of why.
 ```
 
-### ADR (Architecture Decision Record)
+### Design Rationale (subsection, not a separate file)
 
 ```markdown
-# ADR-NNN: [Title]
+## Design Rationale
 
-## Status
-
-Accepted
-
-## Context
-
-The problem or question that required a decision.
-
-## Decision
-
-What was decided.
-
-## Consequences
-
-Positive and negative impacts.
-
-## Alternatives Considered
-
-What was evaluated and why it was rejected.
+- **Decision.** What holds and why the obvious alternative does not fit.
+- **Rejected alternative.** What was evaluated and why it loses.
+- **Constraint.** What this choice prevents or makes expensive later.
 ```
-
-**ADR-specific rules:**
-- Determine the next sequential number by checking existing files in `specs/decisions/`
-- Numbers are NEVER reused (even for superseded ADRs)
-- Once `Status: Accepted`, the ADR is immutable
-- To change a decision: create a NEW ADR, then update the old one's Status to `Superseded by [NNN](./NNN-slug.md)` (this is the only allowed edit to an accepted ADR)
 
 ---
 
@@ -230,6 +206,7 @@ Before declaring done, verify:
 - [ ] INDEX routing entry was added only for a new area
 - [ ] Naming follows conventions (kebab-case, correct directory)
 - [ ] No filler prose — every sentence carries information
+- [ ] Hard-to-reverse decisions are recorded as a Design Rationale block in the owning core spec, not in a separate file
 
 ---
 

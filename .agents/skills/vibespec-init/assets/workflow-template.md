@@ -40,13 +40,12 @@ When you need details about a specific component — navigate to the correspondi
 
 ## 3. Document Formats
 
-The system uses 5 strictly defined formats. Every new document MUST follow the corresponding template from `META.md`.
+The system uses 4 strictly defined formats. Every new document MUST follow the corresponding template from `META.md`.
 
 1. **Domain README** — `domains/*/README.md` or `domains/*.md` (9 required sections)
 2. **Domain Detail** — `domains/*/<component>.md` (7 required sections)
 3. **Contract** — `contracts/*.md` (7 required sections)
 4. **Architecture** — `architecture/*.md` (4+ required sections)
-5. **ADR** — `decisions/NNN-slug.md` (5 required sections)
 
 ---
 
@@ -76,7 +75,7 @@ Rule: all links are **relative from `specs/`**. Section anchors — lowercase, h
 - After any change that alters documented behavior
 - After adding/removing/renaming interfaces from contracts
 - After changing architectural boundaries or invariants
-- After a new architectural decision → create an ADR
+- After a hard-to-reverse architectural decision → add or update a Design Rationale block in the owning core spec
 
 ### How to Update
 
@@ -84,7 +83,7 @@ Rule: all links are **relative from `specs/`**. Section anchors — lowercase, h
 2. **Preserve the format** — sections and their order are defined in META.md
 3. **Update cross-references** if file paths changed
 4. **Update INDEX.md** after adding or removing a spec file
-5. **ADRs are immutable** — if `Status: Accepted`, create a new ADR with a `Superseded by` link
+5. **Rationale lives with behavior** — update the Design Rationale block together with the invariant it explains
 
 ### Validation Checklist
 
@@ -117,29 +116,22 @@ After updating, verify:
 
 1. Read `architecture/` specs — understand current rules
 2. Check affected contracts in `contracts/`
-3. **After implementation**: create a new ADR + update affected specs
+3. **After implementation**: update affected specs and their Design Rationale blocks
 
 ### "Understand why X is designed a certain way"
 
-1. Search in `decisions/` — there may already be an ADR
+1. Search the core specs' ## Design Rationale sections for the existing rationale
 2. If not — look at the `## Invariants` section of the corresponding domain spec
 
 ---
 
-## 7. Working with ADRs
+## 7. Working with Design Rationale
 
-### Creating a New ADR
+### Recording a Decision
 
-1. Determine the next sequential number (check existing ones in `decisions/`)
-2. Copy the template from `decisions/_template.md`
-3. Fill in all sections
-4. Add an entry to `INDEX.md`
-
-### Superseding a Decision
-
-1. Create a new ADR with the updated decision
-2. In the old ADR, change `## Status` to `Superseded by [NNN](./NNN-slug.md)`
-3. This is the only permissible edit to an accepted ADR
+1. Find the core spec whose invariants the decision explains.
+2. Add or update a short `## Design Rationale` bullet: decision, rejected alternative, constraint.
+3. Keep it current with the behavior; do not create a separate decisions directory.
 
 ---
 
@@ -183,7 +175,7 @@ For flows and architecture — ASCII art (not Mermaid), to work without a render
 | Mirror file structure in specs | One file may participate in multiple domains | Organize by domains |
 | Generate specs from code | Loses the ability to detect discrepancies | Write manually, compare with code |
 | Skip updating INDEX.md | Agent won't find the new spec | Always update when adding/removing |
-| Edit an accepted ADR | Loses decision history | Create a new ADR with `Superseded by` |
+| Keep a separate decision journal | It drifts from behavior and duplicates specs | Record rationale in the owning core spec |
 | State invariants negatively | Harder to verify compliance | Use affirmative phrasing |
 | Add filler and human-oriented explanations | Wastes the agent's context window | Only necessary and sufficient information |
 
@@ -193,6 +185,6 @@ For flows and architecture — ASCII art (not Mermaid), to work without a render
 
 1. **Need to learn something** → `specs/INDEX.md` → find task → go to spec
 2. **Need to change code** → read domain spec + contract → implement → update spec
-3. **Need a new decision** → create ADR → update INDEX.md
+3. **Need a new decision** → update the Design Rationale block in the owning core spec → update INDEX.md only for a new area
 4. **Need to add a spec** → take format from META.md → create file → update INDEX.md
 5. **Formats, rules, templates** → `specs/META.md`

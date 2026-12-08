@@ -30,10 +30,7 @@ specs/
 │   │   └── <component>.md          component detail
 │   └── <single-file-domain>.md     domain with one file
 │
-├── contracts/                      interfaces between layers
-│
-└── decisions/                      Architecture Decision Records
-    └── _template.md                ADR template
+└── contracts/                      interfaces between layers
 ```
 
 ## Naming Conventions
@@ -42,7 +39,6 @@ specs/
 - Directories within `domains/`: created when a domain requires multiple files
 - `README.md` inside a domain directory: overview and entry point for that domain
 - `_template.md` prefix: template files (not actual specs)
-- ADR files: `NNN-kebab-case-slug.md` (three-digit number, kebab-case slug)
 
 ## Document Formats
 
@@ -175,30 +171,14 @@ Architectural rules that must never be violated.
 What NOT to do, with brief explanation of why.
 ```
 
-### ADR (`decisions/NNN-slug.md`)
+### Design Rationale (subsection of a core spec)
 
 ```markdown
-# ADR-NNN: [Title]
+## Design Rationale
 
-## Status
-
-Accepted | Superseded by [NNN](./NNN-slug.md)
-
-## Context
-
-The problem or question that required a decision.
-
-## Decision
-
-What was decided.
-
-## Consequences
-
-Positive and negative impacts on the codebase.
-
-## Alternatives Considered
-
-What was evaluated and why it was rejected.
+- **Decision.** What is true and why the obvious alternative does not fit.
+- **Rejected alternative.** What was evaluated and why it loses.
+- **Constraint.** What this choice prevents or makes expensive later.
 ```
 
 ## Cross-References
@@ -215,7 +195,7 @@ What was evaluated and why it was rejected.
 - After any change that alters documented behavior
 - After adding/removing/renaming interfaces that appear in a contract
 - After changing architectural boundaries or invariants
-- After making a new architectural decision (create ADR)
+- After making a hard-to-reverse architectural decision (add a Design Rationale block to the owning core spec)
 
 ### How to update
 
@@ -223,7 +203,7 @@ What was evaluated and why it was rejected.
 2. Preserve the document format (sections, ordering) defined in this META.md
 3. Update cross-references if file paths changed
 4. After adding or removing a spec file, update `INDEX.md`
-5. ADRs with `Status: Accepted` are immutable; create a new ADR to supersede
+5. Rationale lives with the behavior: update the Design Rationale block in the same commit; never keep a separate decision journal
 
 ### Validation checklist
 
