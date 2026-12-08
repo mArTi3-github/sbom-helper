@@ -397,7 +397,6 @@ class TestFactory:
 
         app_settings = AppSettings(
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             apk_resolver_enabled=False,
         )
         resolvers = build_resolvers(Settings(), app_settings)
@@ -412,7 +411,6 @@ class TestFactory:
         app_settings = AppSettings(
             depsdev_enabled=False,
             ecosystems_enabled=False,
-            librariesio_enabled=False,
             apk_resolver_enabled=False,
         )
         resolvers = build_resolvers(Settings(), app_settings)
@@ -426,7 +424,7 @@ class TestFactory:
         app_settings = AppSettings(
             ecosystems_enabled=True,
             librariesio_enabled=True,
-            librariesio_api_key="key",
+            librariesio_api_key="legacy-key",
             apk_resolver_enabled=True,
             llm_resolver_enabled=True,
             llm_resolver_base_url="https://api.example.com",
@@ -435,4 +433,4 @@ class TestFactory:
         )
         resolvers = build_resolvers(Settings(), app_settings)
         names = [r.name for r in resolvers]
-        assert names == ["purl2repo", "depsdev", "ecosyste.ms", "libraries.io", "apk", "llm"]
+        assert names == ["purl2repo", "depsdev", "ecosyste.ms", "apk", "llm"]

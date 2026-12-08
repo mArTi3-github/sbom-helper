@@ -71,6 +71,18 @@ class TestInMemoryCache:
         assert result == []
 
     @pytest.mark.asyncio
+    async def test_historical_librariesio_resolver_value_remains_listable(
+        self, storage: InMemoryCache
+    ) -> None:
+        response = ResolveResponse(
+            purl="pkg:pypi/legacy",
+            repository_url="https://example.com/legacy",
+            resolver="libraries.io",
+        )
+        await storage.store(response)
+        assert await storage.list_resolvers() == ["libraries.io"]
+
+    @pytest.mark.asyncio
     async def test_clear_removes_all(self, storage: InMemoryCache) -> None:
         response = ResolveResponse(
             purl="pkg:pypi/requests",

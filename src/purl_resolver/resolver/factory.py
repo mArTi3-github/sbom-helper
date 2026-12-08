@@ -8,7 +8,6 @@ from .apk import ApkResolver
 from .depsdev import DepsdevResolver
 from .ecosystems import EcosystemsResolver
 from .interface import Resolver
-from .librariesio import LibrariesIoResolver
 from .llm import LlmResolver
 from .purl2repo import Purl2RepoResolver
 from .retry import RetryConfig
@@ -48,10 +47,6 @@ def build_resolvers(
                 max_requests_per_second=app_settings.ecosystems_max_requests_per_second,
                 retry_config=retry_config,
             )
-        )
-    if app_settings.librariesio_enabled and app_settings.librariesio_api_key:
-        resolvers.append(
-            LibrariesIoResolver(api_key=app_settings.librariesio_api_key, retry_config=retry_config)
         )
     if app_settings.apk_resolver_enabled:
         resolvers.append(ApkResolver())
