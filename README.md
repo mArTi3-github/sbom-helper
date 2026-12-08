@@ -116,6 +116,15 @@ syntax-checked and re-executed. A failed build or health check rolls back to the
 previous app image with `docker compose up -d --no-build`, so rollback does not
 rebuild from the worktree.
 
+The flow is hardened this way because `git pull` is not atomic: an interrupted
+update can leave new untracked files and a partially modified tree, and an
+automatic `stash pop` cannot tell legitimate local edits from that half-applied
+update. Rolling back by retagging the previous image and starting it with
+`--no-build` works even when the build context is broken. The script re-executes
+itself so a change to the update logic takes effect in the same run, and it
+repairs the `searxng/` bind-mount ownership because the container rewrites that
+directory to its own user.
+
 ### Database backup and restore
 
 Full backups of the `resolved_purls` (PURL → repository URL mappings) and `purl_source_archives` (source archive link cache) tables are created and restored on the host. A backup set is two files that share one timestamp:

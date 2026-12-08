@@ -5,6 +5,14 @@ set -euo pipefail
 # sbom-helper production update script
 # Pulls latest code, rebuilds, redeploys with health-check and rollback.
 # ------------------------------------------------------------------
+# Design notes:
+# - git pull is not atomic; an interrupted update leaves untracked files and a
+#   mixed worktree, so the script fetches first and reconciles deterministically.
+# - stash pop cannot distinguish local edits from a half-applied update, so the
+#   stash is never auto-popped.
+# - Rollback retags the previous image and runs compose with --no-build, so it
+#   does not depend on the worktree.
+# - The script re-executes itself when an update changes it.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SCRIPT_DIR"
