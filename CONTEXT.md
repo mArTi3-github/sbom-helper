@@ -89,7 +89,7 @@ PURL, приведённый к минимальной форме `scheme:type/n
 Класс-оркестратор в `sbom_enrichment.py`, управляющий полным циклом обогащения SBOM: парсинг → сбор компонентов → сохранение pre-existing references → batch-резолвинг → удаление неразрешённых (опционально) → enrichment → отчёт. Инкапсулирует взаимодействие между `sbom/*`, `service.py` и `storage`.
 
 **Версия проекта**:
-Semver-версия приложения; источник истины — `[project] version` в `pyproject.toml` (базовая версия `1.0.0`). Отдаётся рантайм-эндпоинтом `GET /api/v1/version` вместе с git-sha и датой сборки и показывается в футере UI. Решение и правило повышения описаны в `specs/decisions/0011-project-versioning.md`.
+Semver-версия приложения; источник истины — `[project] version` в `pyproject.toml` (базовая версия `1.0.0`). Отдаётся рантайм-эндпоинтом `GET /api/v1/version` вместе с git-sha и датой сборки и показывается в футере UI. Правило повышения описано в `AGENTS.md`; краткое обоснование выбора — в `specs/architecture/layers.md`.
 
 ## Frontend (Vue 3 SPA)
 

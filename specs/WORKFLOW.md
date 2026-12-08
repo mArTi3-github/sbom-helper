@@ -11,6 +11,7 @@
 - изменение web UI → `domains/web-ui.md`;
 - изменение границ слоёв или импортов → `architecture/layers.md`;
 - изменение SBOM fixing → `domains/sbom-fixing.md`;
+- изменение трудно обратимого решения → раздел `## Design Rationale` в затронутой core-спеке;
 - изменение Docker/deployment → `architecture/layers.md` (container boundary).
 
 ## Spec Impact
@@ -21,6 +22,7 @@
 | Границы слоёв, импорты, ответственность модулей | `architecture/layers.md` |
 | Пользовательское поведение или инвариант | `domains/web-ui.md` или `domains/purl-resolution.md` |
 | Конфигурация или дефолт | соответствующий раздел domain-спеки |
+| Трудно обратимое архитектурное решение | `## Design Rationale` в затронутой core-спеке |
 | Внутренний рефакторинг, багфикс без изменения контракта | `specs: no change` |
 
 ## How to Update
@@ -47,5 +49,5 @@
 - [ ] Нет новых копий типов, полей или flow из кода.
 - [ ] Ссылки и пути существуют.
 - [ ] OpenAPI snapshot обновлён, если менялась API-форма.
-- [ ] ADR не переписан; при необходимости создан новый.
+- [ ] Design Rationale обновлён, если решение менялось; отдельного журнала решений нет.
 - [ ] `INDEX.md` не раздут.
